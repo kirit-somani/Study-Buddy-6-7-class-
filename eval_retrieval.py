@@ -38,14 +38,16 @@ def evaluate(rag, items, mode, grade_filter):
 
 def print_table(title, table, cols):
     print(f"\n{title}")
-    print(f'{"":22s}' + "".join(f"{c:>11s}" for c in cols))
+    print(f'{"":28s}' + "".join(f"{c:>11s}" for c in cols))
     for name, row in table.items():
-        print(f"{name:22s}" + "".join(f"{row.get(c, 0):11.3f}" for c in cols))
+        print(f"{name:28s}" + "".join(f"{row.get(c, 0):11.3f}" for c in cols))
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--modes", nargs="+", default=["dense", "bm25", "hybrid"])
+    ap.add_argument("--indexes", nargs="+", default=["index"],
+                    help="one or more index folders to compare, e.g. index_lsa index_st")
     ap.add_argument("--grade-filter", action="store_true")
     ap.add_argument("--include-unverified", action="store_true")
     a = ap.parse_args()
@@ -56,23 +58,25 @@ def main():
         raise SystemExit("No benchmark items. Run benchmark.py generate + review first.")
     print(f"{len(items)} answerable questions | grade filter: {a.grade_filter}")
 
-    rag = RAG()
-    rag.load()
-
-    overall, per_type = {}, {}
-    for mode in a.modes:
-        o, bt, counts = evaluate(rag, items, mode, a.grade_filter)
-        overall[mode], per_type[mode] = o, bt
+    overall, per_type, configs = {}, {}, []
+    for idx in a.indexes:
+        rag = RAG(idx)
+        rag.load()
+        for mode in a.modes:
+            name = f"{idx}/{mode}" if len(a.indexes) > 1 else mode
+            o, bt, counts = evaluate(rag, items, mode, a.grade_filter)
+            overall[name], per_type[name] = o, bt
+            configs.append(name)
 
     print_table("OVERALL", overall, COLS + ["latency_ms"])
     for t in sorted(counts):
-        print_table(f"TYPE: {t} (n={counts[t]})", {m: per_type[m][t] for m in a.modes}, COLS)
+        print_table(f"TYPE: {t} (n={counts[t]})", {m: per_type[m][t] for m in configs}, COLS)
 
     os.makedirs("results", exist_ok=True)
     with open("results/retrieval_results.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["mode", "question_type"] + COLS)
-        for m in a.modes:
+        for m in configs:
             w.writerow([m, "ALL"] + [round(overall[m][c], 4) for c in COLS])
             for t, row in per_type[m].items():
                 w.writerow([m, t] + [round(row[c], 4) for c in COLS])
