@@ -1,0 +1,15 @@
+services:
+  ncert:
+    build: .
+    image: ncert-rag
+    working_dir: /app
+    volumes:
+      - .:/app                          # project folder: code, data/, index_*/, benchmark/, results/
+      - hf_cache:/cache/huggingface     # embedding model is downloaded once and reused
+    environment:
+      - PYTHONUNBUFFERED=1
+    stdin_open: true                    # needed for interactive tools (benchmark.py review / add)
+    tty: true
+
+volumes:
+  hf_cache:

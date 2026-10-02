@@ -1,15 +1,3 @@
-"""
-NCERT Science RAG, built from scratch.
-
-Components:
-  1. Loader      - extract text per page from PDFs (PyMuPDF)
-  2. Chunker     - sentence-aware chunks with overlap
-  3. Embedder    - sentence-transformers model (normalized vectors)
-  4. VectorStore - numpy matrix + cosine similarity (dot product)
-  5. BM25        - keyword search implemented by hand
-  6. Hybrid      - Reciprocal Rank Fusion of vector + BM25
-  7. Generator   - builds prompt from retrieved chunks, calls LLM
-"""
 import glob
 import json
 import math
@@ -19,26 +7,21 @@ import unicodedata
 from collections import Counter
 
 try:
-    import pymupdf as fitz  # PyMuPDF (new name)
+    import pymupdf as fitz
 except ImportError:
-    import fitz  # older installs
+    import fitz
 import numpy as np
 
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"
-QUERY_PREFIX = "Represent this sentence for searching relevant passages: "  # bge convention
+QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 
-
-# ----------------------------------------------------------------------------
-# 1. Loader
-# ----------------------------------------------------------------------------
 HEADER_PATTERNS = [
-    r"Reprint\s*20\d\d\s*-\s*\d\d",                              # "Reprint 2026-27" on every page
-    r"Curiosity\s*\|\s*Textbook of Science\s*\|\s*Grade\s*\d",   # running header/footer
+    r"Reprint\s*20\d\d\s*-\s*\d\d",
+    r"Curiosity\s*\|\s*Textbook of Science\s*\|\s*Grade\s*\d",
 ]
+
 def fix_invisible(t: str) -> str:
-    """Replace invisible/format/private-use/control/combining-mark characters (bullets, zero-width
-    chars, soft hyphens, stray accents...) with a space. Inside a word (lowercase on both sides) they are deleted instead."""
-    t = unicodedata.normalize("NFC", t)   # compose real accents (e + ́ -> é) so only stray marks remain
+    t = unicodedata.normalize("NFC", t)
     out = []
     for i, ch in enumerate(t):
         if ch not in "\n\t\r" and unicodedata.category(ch) in ("Cf", "Co", "Cc", "Cn", "Mn", "Me"):
@@ -52,17 +35,15 @@ def fix_invisible(t: str) -> str:
 
 
 def clean_text(t: str) -> str:
-    t = t.replace("-\n", "")          # join words broken across lines
-    for pat in HEADER_PATTERNS:         # remove known repeated headers/footers
+    t = t.replace("-\n", "")
+    for pat in HEADER_PATTERNS:
         t = re.sub(pat, " ", t, flags=re.I)
     t = fix_invisible(t)
-    t = re.sub(r"\s+", " ", t)         # collapse whitespace/newlines
+    t = re.sub(r"\s+", " ", t)
     return t.strip()
 
 
 def strip_running_lines(raw_pages):
-    """Remove headers/footers automatically: lines at the top/bottom of a page that repeat
-    on many pages of the same PDF (e.g. the chapter title), plus bare page numbers."""
     def norm(line):
         return re.sub(r"\d+", "", line).strip().lower()
 
@@ -72,36 +53,32 @@ def strip_running_lines(raw_pages):
         page_lines.append(lines)
         counter.update({norm(l) for l in lines[:2] + lines[-2:]})
     threshold = max(3, int(0.4 * len(raw_pages)))
-    # headers are short lines; never treat long body lines as headers
     repeated = {k for k, v in counter.items() if v >= threshold and k and len(k) <= 80}
 
     out = []
     for lines in page_lines:
-        if len(lines) < 6:              # sparse page: leave untouched rather than risk deleting content
+        if len(lines) < 6:
             out.append("\n".join(lines))
             continue
         keep = []
         for i, l in enumerate(lines):
             at_edge = i < 2 or i >= len(lines) - 2
             n = norm(l)
-            if at_edge and (n in repeated or n == ""):  # n == "" -> bare page number
+            if at_edge and (n in repeated or n == ""):
                 continue
             keep.append(l)
         out.append("\n".join(keep))
     return out
 
 
-# --- repairs for PDF extraction artifacts -------------------------------------
-# 1) ligature glyphs split words: "scientifi c" -> "scientific", "diff erent" -> "different"
+# ligature glyphs that split across a space: "scientifi c" -> "scientific"
 LIG_RE = re.compile(r"\b([A-Za-z]{2,}?(?:ffi|ffl|fi|fl|ff))\s+([a-z]+)\b")
 KEEP_LIG = {"off", "staff", "stiff", "cliff", "bluff", "buff", "stuff", "tariff", "puff", "sniff",
             "scoff", "cuff", "fluff", "layoff", "runoff", "takeoff", "sheriff", "wifi", "sufi", "hifi"}
-# 2) missing space after sentence end: "heat it?Do you" -> "heat it? Do you"
 SENT_RE = re.compile(r"([a-z][.?!])([A-Z][a-z])")
-# 3) function word glued to next word: "ourown" -> "our own", "thecards" -> "the cards"
 GLUE_FW = sorted(["that", "these", "this", "they", "with", "from", "have", "your", "the", "our",
                   "and", "for", "you", "are"], key=len, reverse=True)
-GLUE_FW_END = ["and", "the", "for", "are", "with", "that", "this"]   # e.g. "problemsand"
+GLUE_FW_END = ["and", "the", "for", "are", "with", "that", "this"]
 
 
 def _load_dictionary():
@@ -113,7 +90,6 @@ def _load_dictionary():
 
 
 def repair_corpus(pages):
-    """Fix extraction artifacts in place. Prints counts and examples so you can verify them."""
     lig_ex, glue_ex, sent_n = [], [], 0
 
     def lig(m):
@@ -129,7 +105,7 @@ def repair_corpus(pages):
         sent_n += n
 
     vocab = Counter(w.lower() for p in pages for w in re.findall(r"[A-Za-z]+", p["text"]))
-    dictionary = _load_dictionary()  # available on macOS/Linux; makes glue-fixing much safer
+    dictionary = _load_dictionary()
 
     def in_dict(x):
         return x in dictionary or (x.endswith("s") and x[:-1] in dictionary)
@@ -144,11 +120,11 @@ def repair_corpus(pages):
             if vocab[lw] > 2:
                 return w
             known = lambda x: len(x) >= 3 and ((len(x) >= 5 and vocab[x] >= 3) or vocab[x] >= 15)
-        for fw in GLUE_FW:                                   # "ourown" -> "our own"
+        for fw in GLUE_FW:
             if lw.startswith(fw) and known(lw[len(fw):]):
                 glue_ex.append(f"{w} -> {w[:len(fw)]} {w[len(fw):]}")
                 return w[:len(fw)] + " " + w[len(fw):]
-        if dictionary:                                       # "problemsand" -> "problems and"
+        if dictionary:
             for fw in GLUE_FW_END:
                 if lw.endswith(fw) and len(lw) - len(fw) >= 4 and known(lw[:-len(fw)]):
                     glue_ex.append(f"{w} -> {w[:-len(fw)]} {w[-len(fw):]}")
@@ -160,14 +136,10 @@ def repair_corpus(pages):
 
     print(f"Repairs: {len(lig_ex)} ligature joins, {len(glue_ex)} glued-word splits, "
           f"{sent_n} sentence-spacing fixes (dictionary {'on' if dictionary else 'off'})")
-    for label, ex in (("ligature", lig_ex), ("glued", glue_ex)):
-        for e in sorted(set(ex))[:8]:
-            print(f"   {label}: {e}")
     return pages
 
 
 def load_pdfs(root="data"):
-    """Expects data/class6/*.pdf and data/class7/*.pdf. Returns a list of page dicts."""
     pages = []
     for path in sorted(glob.glob(os.path.join(root, "class*", "*.pdf"))):
         cls = re.search(r"class(\d+)", path).group(1)
@@ -176,15 +148,12 @@ def load_pdfs(root="data"):
             raw = [page.get_text() for page in doc]
         for pno, t in enumerate(strip_running_lines(raw), 1):
             text = clean_text(t)
-            if len(text.split()) < 20:  # skip near-empty / image-only pages
+            if len(text.split()) < 20:
                 continue
             pages.append({"class": cls, "chapter": chapter, "page": pno, "text": text})
     return repair_corpus(pages)
 
 
-# ----------------------------------------------------------------------------
-# 2. Chunker
-# ----------------------------------------------------------------------------
 def split_sentences(text: str):
     return [s for s in re.split(r"(?<=[.!?])\s+", text) if s]
 
@@ -201,7 +170,7 @@ def chunk_sentences(sentences, max_words=120, overlap_sents=1):
         n += w
     if cur:
         chunks.append(" ".join(cur))
-    if len(chunks) > 1 and len(chunks[-1].split()) < 30:   # avoid tiny trailing chunks
+    if len(chunks) > 1 and len(chunks[-1].split()) < 30:
         last = chunks.pop()
         chunks[-1] += " " + last
     return chunks
@@ -221,13 +190,14 @@ def make_chunks(pages, max_words=120, overlap_sents=1):
     return out
 
 
-# ----------------------------------------------------------------------------
-# 3. Embedder
-# ----------------------------------------------------------------------------
 class Embedder:
     def __init__(self, model_name=EMBED_MODEL):
         from sentence_transformers import SentenceTransformer
-        self.model = SentenceTransformer(model_name)
+        try:
+            self.model = SentenceTransformer(model_name, local_files_only=True)
+        except Exception:
+            print("Embedding model not cached; downloading...")
+            self.model = SentenceTransformer(model_name)
 
     def encode_docs(self, texts, batch_size=32):
         v = self.model.encode(texts, batch_size=batch_size, show_progress_bar=True,
@@ -239,12 +209,9 @@ class Embedder:
         return np.asarray(v[0], dtype=np.float32)
 
 
-# ----------------------------------------------------------------------------
-# 4. Vector store (brute-force cosine similarity; fine for a few thousand chunks)
-# ----------------------------------------------------------------------------
 class VectorStore:
     def __init__(self, vectors: np.ndarray):
-        self.vectors = vectors  # (N, d), L2-normalized, so dot product == cosine
+        self.vectors = vectors
 
     def search(self, qvec, mask=None, k=20):
         scores = self.vectors @ qvec
@@ -256,9 +223,6 @@ class VectorStore:
         return [(int(i), float(scores[i])) for i in idx if np.isfinite(scores[i])]
 
 
-# ----------------------------------------------------------------------------
-# 5. BM25
-# ----------------------------------------------------------------------------
 STOP = set("a an the is are was were of in on at to for and or by with as from that this it its be".split())
 
 
@@ -299,11 +263,7 @@ class BM25:
         return [(int(i), float(s[i])) for i in idx if np.isfinite(s[i]) and s[i] > 0]
 
 
-# ----------------------------------------------------------------------------
-# 6. Hybrid retrieval via Reciprocal Rank Fusion
-# ----------------------------------------------------------------------------
 def rrf(rankings, k=60):
-    """rankings: list of ranked lists of (doc_idx, score). Returns fused [(idx, score)]."""
     fused = Counter()
     for r in rankings:
         for rank, (i, _) in enumerate(r):
@@ -317,9 +277,7 @@ class RAG:
         self.chunks, self.store, self.bm25, self.embedder = [], None, None, None
         self.embedder_name, self._extractive = "st", None
 
-    # ---- build / save / load ----
     def build(self, data_dir="data", embedder="st", dims=150):
-        """embedder: 'st' = pretrained sentence-transformers | 'lsa' = from-scratch TF-IDF + LSA"""
         pages = load_pdfs(data_dir)
         self.chunks = make_chunks(pages)
         print(f"{len(pages)} pages -> {len(self.chunks)} chunks")
@@ -358,9 +316,7 @@ class RAG:
         self.store = VectorStore(vecs)
         self.bm25 = BM25([c["text"] for c in self.chunks])
 
-    # ---- retrieval ----
     def retrieve(self, query, k=5, cls=None, chapter=None, mode="hybrid"):
-        """mode: 'dense' | 'bm25' | 'hybrid'"""
         mask = None
         if cls or chapter:
             mask = np.array([
@@ -380,50 +336,10 @@ class RAG:
             raise ValueError(f"unknown mode: {mode}")
         return [self.chunks[i] for i, _ in ranked[:k]]
 
-    # ---- generation ----
-    @staticmethod
-    def build_prompt(question, hits):
-        ctx = "\n\n".join(
-            f'[Class {h["class"]} | {h["chapter"]} | p.{h["page"]}]\n{h["text"]}' for h in hits
-        )
-        return (
-            "You are a science tutor for school students (Class 6-7, NCERT).\n"
-            "Answer the question using ONLY the context below. Use simple language.\n"
-            "Cite sources inline like [Class 6 | ch03 | p.4].\n"
-            "If the context does not contain the answer, say you could not find it in the textbook.\n\n"
-            f"Context:\n{ctx}\n\nQuestion: {question}\nAnswer:"
-        )
-
-    def ask(self, question, k=5, cls=None, chapter=None, llm="claude", min_coverage=0.45):
+    def ask(self, question, k=5, cls=None, chapter=None, min_coverage=0.45):
+        from extractive import ExtractiveAnswerer
         hits = self.retrieve(question, k, cls, chapter)
-        if llm == "extractive":              # from-scratch answerer, no LLM needed
-            from extractive import ExtractiveAnswerer
-            if self._extractive is None:
-                self._extractive = ExtractiveAnswerer(self.chunks, self.embedder, min_coverage=min_coverage)
-            self._extractive.min_coverage = min_coverage
-            return self._extractive.answer(question, hits), hits
-        prompt = self.build_prompt(question, hits)
-        return call_llm(prompt, llm), hits
-
-
-# ----------------------------------------------------------------------------
-# 7. LLM backends (plain HTTP/SDK calls, no framework)
-# ----------------------------------------------------------------------------
-def call_llm(prompt, backend="claude"):
-    if backend == "claude":
-        import anthropic  # needs ANTHROPIC_API_KEY env var
-        r = anthropic.Anthropic().messages.create(
-            model="claude-sonnet-5-5",
-            max_tokens=800,
-            messages=[{"role": "user", "content": prompt}],
-        )
-        return r.content[0].text
-    if backend == "ollama":  # fully local: `ollama pull llama3.1`
-        import requests
-        r = requests.post(
-            "http://localhost:11434/api/generate",
-            json={"model": "llama3.1", "prompt": prompt, "stream": False},
-            timeout=300,
-        )
-        return r.json()["response"]
-    raise ValueError(f"unknown backend: {backend}")
+        if self._extractive is None:
+            self._extractive = ExtractiveAnswerer(self.chunks, self.embedder, min_coverage=min_coverage)
+        self._extractive.min_coverage = min_coverage
+        return self._extractive.answer(question, hits), hits

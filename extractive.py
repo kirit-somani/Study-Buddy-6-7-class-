@@ -20,7 +20,7 @@ from textproc import analyze, split_sentences
 
 
 # Sentences that are not answers: textbook questions, numbered headings, activity prompts, captions.
-_SECTION = re.compile(r"^\d+(\.\d+)+\s")
+_SECTION = re.compile(r"^\d+(\.\d+)+[:\.]?\s")
 _PROMPT = re.compile(
     r"^(activity|fig\.?|table|keywords?|find out|observe|collect|write|discuss|share|try|list|draw|"
     r"identify|name|think|let us|let's|recall|do you|can you|have you|what|why|how|which|who|where|when)\b",
