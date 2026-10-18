@@ -1,15 +1,27 @@
 services:
-  ncert:
-    build: .
-    image: ncert-rag
-    working_dir: /app
-    volumes:
-      - .:/app                          # project folder: code, data/, index_*/, benchmark/, results/
-      - hf_cache:/cache/huggingface     # embedding model is downloaded once and reused
+  ncert-tutor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ncert-science-tutor:latest
+    container_name: ncert_science_tutor
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
     environment:
       - PYTHONUNBUFFERED=1
-    stdin_open: true                    # needed for interactive tools (benchmark.py review / add)
-    tty: true
+      - PORT=8000
+      - HOST=0.0.0.0
+      - INDEX_DIR=index_lsa
+    volumes:
+      # HuggingFace cache volume so sentence-transformer models are not re-downloaded
+      - hf_cache:/cache/huggingface
+      # Bind mounts for persistent data and indexes
+      - ./data:/app/data:ro
+      - ./index_lsa:/app/index_lsa:ro
 
 volumes:
   hf_cache:
+    name: ncert_hf_cache

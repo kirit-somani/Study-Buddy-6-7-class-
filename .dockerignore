@@ -1,0 +1,15 @@
+.git
+.github
+.gitignore
+.env
+venv/
+env/
+__pycache__/
+*.pyc
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+.DS_Store
+docs/
+Project Diagrams/
+Project Documents/
