@@ -1,146 +1,190 @@
-# NCERT RAG — Project Status & Playbook
+# NCERT Science AI Tutor (Curiosity Tutor) — Project Plan & Roadmap
 
-## What was just built (this session)
+## 1. Executive Summary & Architecture Evolution
 
-| File | What it does |
-|------|--------------|
-| [`calibrate_oos.py`](file:///Users/kiritsomani/Desktop/ncert_rag/calibrate_oos.py) | PR-curve sweep to calibrate the abstention threshold from benchmark data; saves result to `config.json` |
-| [`chunker.py`](file:///Users/kiritsomani/Desktop/ncert_rag/chunker.py) | Section-aware chunker using PyMuPDF font-size heading detection; chunks flow across page boundaries; drop-in comparison target for `eval_retrieval.py` |
-| [`reranker.py`](file:///Users/kiritsomani/Desktop/ncert_rag/reranker.py) | From-scratch cross-encoder reranker with 6 interpretable features (coverage, proximity, density, section-title match, semantic cosine, position) |
-| [`query_proc.py`](file:///Users/kiritsomani/Desktop/ncert_rag/query_proc.py) | Query classifier (rule-based + optional NB trained from benchmark), synonym-based expander, follow-up resolution |
-| [`grade_adapt.py`](file:///Users/kiritsomani/Desktop/ncert_rag/grade_adapt.py) | Flesch-Kincaid readability scoring from scratch + grade-appropriate vocabulary swaps + sentence splitting |
-| [`mcq_gen.py`](file:///Users/kiritsomani/Desktop/ncert_rag/mcq_gen.py) | Cloze-deletion MCQ + short-answer generator with distractor selection from same-chapter vocabulary |
-| [`api.py`](file:///Users/kiritsomani/Desktop/ncert_rag/api.py) | FastAPI backend: `/ask`, `/mcq`, `/short_answer`, `/readability`, `/chapters`, `/health`, `/session/reset` |
-| [`app.py`](file:///Users/kiritsomani/Desktop/ncert_rag/app.py) | Streamlit UI: Tutor Chat, Practice Quiz, Analytics modes |
-| [`tests.py`](file:///Users/kiritsomani/Desktop/ncert_rag/tests.py) | 47 unit tests (all pass) + integration test class |
-| [`eval_retrieval.py`](file:///Users/kiritsomani/Desktop/ncert_rag/eval_retrieval.py) | Extended with `--reranker`, `--query-expand`, `--types`, multiple indexes |
-| [`requirements.txt`](file:///Users/kiritsomani/Desktop/ncert_rag/requirements.txt) | Added fastapi, uvicorn, streamlit, pytest |
-| [`ARCHITECTURE.md`](file:///Users/kiritsomani/Desktop/ncert_rag/ARCHITECTURE.md) | Full architecture doc, module inventory, data-flow, experiment matrix, evaluation notes |
+This document outlines the architecture, completed milestones, and upcoming development roadmap for the **NCERT Science AI Tutor**.
 
-**Unit test result: 47/47 passed ✅**
+> [!NOTE]
+> **Why Streamlit Was Replaced**:
+> Early iterations of this project utilized a monolithic Streamlit prototype (`app.py`) for quick exploratory validation. However, as requirements expanded to support **real-time token streaming (SSE)**, **rich interactive testing with instant visual grading**, **adaptive multi-view navigation** (Tutor Chat, Practice Mode, Chapter Test, Teacher Studio), and **production containerization**, the legacy Streamlit architecture was replaced with:
+> 1. A robust **FastAPI backend** (`backend/api.py`) featuring lifespan startup loading, session memory, SSE streaming, and Groq LLM integration.
+> 2. A high-performance **Vite + React 18 + TypeScript + Tailwind CSS frontend** (`frontend/`) providing seamless micro-animations, citations accordion, and responsive educational layouts.
+> 3. Multi-stage **Docker containerization** (`Dockerfile` and `docker-compose.yml`) ensuring cross-platform reproducibility across macOS, Windows, and Linux.
 
 ---
 
-## Remaining work (ordered)
-
-### Step 1 — Generate & review the benchmark (immediate, manual work needed)
-
-```bash
-# Generate rule-based questions (~400)
-python benchmark.py generate --llm rules --n 400
-
-# Generate OOS questions (45)
-python benchmark.py generate-oos --llm rules
-
-# Review in terminal (accept / edit / reject)
-python benchmark.py review
-
-# Add ~60 hand-written application questions
-python benchmark.py add
-
-# Check counts
-python benchmark.py stats
-```
-
-> **Caveat to document**: rule-gen questions use a `max_df` specificity filter that biases results toward BM25. Keep rule-gen and hand-written results in **separate columns** of the evaluation table.
-
-### Step 2 — First retrieval comparison (after benchmark has ≥100 verified items)
-
-```bash
-# LSA vs pretrained, all 3 modes
-python eval_retrieval.py \
-  --indexes index_lsa index_st \
-  --modes dense bm25 hybrid \
-  --include-unverified    # remove once ≥100 verified
-
-# Section chunker vs page chunker
-python chunker.py --data data --index index_section --embedder lsa
-python eval_retrieval.py \
-  --indexes index_lsa index_section \
-  --modes hybrid
-```
-
-### Step 3 — Calibrate OOS threshold (after benchmark has OOS items)
-
-```bash
-python calibrate_oos.py --index index_lsa --mode hybrid --plot
-# Writes best threshold to config.json
-```
-
-### Step 4 — Full pipeline eval (with reranker + query expansion)
-
-```bash
-python eval_retrieval.py \
-  --indexes index_lsa index_st \
-  --modes hybrid \
-  --reranker \
-  --query-expand
-
-# Train NB query classifier from benchmark (auto-triggered by QueryProcessor)
-# once benchmark has ≥20 verified items per type
-```
-
-### Step 5 — Install new dependencies & smoke-test the API
-
-```bash
-pip install -r requirements.txt
-uvicorn api:app --reload --port 8000
-# In a second terminal:
-curl http://localhost:8000/health
-curl -X POST http://localhost:8000/ask \
-  -H "Content-Type: application/json" \
-  -d '{"question":"What is photosynthesis?","grade":"6"}'
-streamlit run app.py
-```
-
-### Step 6 — Run integration tests
-
-```bash
-python -m pytest tests.py -v   # includes integration tests once index_lsa is loaded
-```
-
----
-
-## Key design decisions to document in the paper
-
-| Decision | Rationale |
-|----------|-----------|
-| LSA (TF-IDF + randomized SVD) as primary embedder | No neural net; interpretable; demonstrates from-scratch implementation |
-| BGE-small as **baseline only** | Required by constraint; used solely for comparison |
-| RRF for hybrid fusion | Parameter-free; robust to score-scale differences between dense and BM25 |
-| Coverage-based abstention | Honest: no black-box classifier; explains what the system can and cannot answer |
-| Extractive answerer | Grounded by construction; no hallucination; every sentence is a textbook quote with citation |
-| Page-level relevance in metrics | Avoids inflation from multiple chunks on the same page |
-| Separate reporting for rule-gen vs hand-written questions | Rule-gen filter biases BM25; honest methodology requires separate tables |
-
----
-
-## File tree after this session
+## 2. Current Project File Tree
 
 ```
 ncert_rag/
-├── rag.py                  (PDF load, page chunker, BM25, VectorStore, RRF, RAG)
-├── textproc.py             (tokenizer, stemmer, stopwords)
-├── lsa.py                  (TF-IDF + LSA, randomized SVD)
-├── extractive.py           (extractive answerer, abstention)
-├── chunker.py              ← NEW section-aware chunker
-├── reranker.py             ← NEW from-scratch reranker
-├── query_proc.py           ← NEW query classifier + expander + follow-up
-├── grade_adapt.py          ← NEW FK readability + grade adaptation
-├── mcq_gen.py              ← NEW MCQ + short-answer generator
-├── calibrate_oos.py        ← NEW OOS threshold calibration
-├── metrics.py              (Hit@k, Recall@k, MRR, nDCG@k)
-├── eval_retrieval.py       (extended: reranker, query-expand, multi-index)
-├── benchmark.py            (benchmark builder/reviewer/stats)
-├── qgen.py                 (rule-based question generator)
-├── main.py                 (CLI: build / ask / chat)
-├── api.py                  ← NEW FastAPI backend
-├── app.py                  ← NEW Streamlit UI
-├── tests.py                ← NEW 47 unit + integration tests
-├── ARCHITECTURE.md         ← NEW full design document
-├── requirements.txt        (updated with fastapi, uvicorn, streamlit, pytest)
-├── config.json             (written by calibrate_oos.py; read by api.py)
-└── results/
-    ├── retrieval_results.csv
-    └── oos_calibration.csv
+├── backend/                             # Python RAG pipeline & FastAPI service
+│   ├── api.py                           # FastAPI service with lifespan loading & SSE streaming
+│   ├── rag.py                           # Core RAG pipeline (PDF parser, Embedder, BM25, RRF)
+│   ├── reranker.py                      # Cross-encoder reranker (6 lexical + semantic features)
+│   ├── extractive.py                   # Extractive fallback answerer & coverage abstention
+│   ├── grounding.py                    # Hallucination & claim verification layer
+│   ├── grade_adapt.py                  # Readability scoring & grade vocabulary adaptation
+│   ├── mcq_gen.py                      # Cloze-deletion MCQ & distractor generator
+│   ├── query_proc.py                   # Intent classification, synonym expansion & follow-up resolution
+│   ├── llm.py                          # Groq API client with exponential backoff & streaming
+│   ├── lsa.py                          # Latent Semantic Analysis embedding model
+│   ├── textproc.py                     # Text preprocessing, stemming, and sentence splitting
+│   ├── chunker.py                      # Font-aware PDF section and semantic chunker
+│   ├── main.py                         # CLI entry point (build / ask / chat)
+│   ├── config.json                     # RAG pipeline parameters & threshold configuration
+│   ├── query_classifier_nb.json        # Naive Bayes query intent classifier model
+│   └── tests/                          # Automated pytest suite (72 tests)
+│       ├── conftest.py
+│       ├── test_rag_pipeline.py
+│       ├── test_llm.py
+│       └── test_api.py
+├── frontend/                            # Modern Vite + React 18 + TypeScript + Tailwind UI
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── ChatView.tsx             # Real-time SSE chat with status indicators & citations
+│   │   │   ├── PracticeView.tsx         # Interactive practice (MCQs, short answer, case-based)
+│   │   │   ├── TestView.tsx             # Chapter assessments with automated scoring & feedback
+│   │   │   ├── TeacherView.tsx          # Teacher Studio worksheet & answer key generator
+│   │   │   ├── Header.tsx               # Navigation, chapter selection, grade selector
+│   │   │   └── CitationsAccordion.tsx   # Verified textbook citation badge & dropdown
+│   │   ├── constants/
+│   │   │   └── strings.ts               # Centralized UI copy & messages
+│   │   ├── api.ts                       # Typed API client with SSE stream parser
+│   │   ├── types.ts                     # TypeScript data contracts
+│   │   ├── App.tsx                      # Main view routing & state management
+│   │   ├── main.tsx                     # React root mount
+│   │   └── index.css                    # Tailwind directives & design tokens
+│   ├── package.json
+│   ├── vite.config.js
+│   ├── tsconfig.json
+│   └── tailwind.config.js
+├── data/                                # NCERT Class 6 & Class 7 textbook PDFs
+│   ├── class6/                          # 12 textbook chapter PDFs
+│   └── class7/                          # 12 textbook chapter PDFs
+├── index_lsa/                           # Precomputed LSA vector index, TF-IDF model, and chunks
+├── benchmark/
+│   └── benchmark.jsonl                  # Gold standard question-answer benchmark dataset
+├── results/
+│   ├── retrieval_results.csv            # Retrieval evaluation metrics across models & modes
+│   └── oos_calibration.csv              # Out-of-scope abstention precision-recall sweep
+├── docs/                                # Project documentation & technical specifications
+│   ├── ARCHITECTURE.md                  # Comprehensive system architecture & math formulation
+│   ├── project_plan.md                  # Current roadmap, milestones & evolution log (this file)
+│   ├── project_status.md                # System verification report & component status
+│   ├── README_DOCKER.md                 # Docker guide for Windows, Mac & Linux
+│   └── diagrams/                        # Architecture & sequence diagrams
+├── Dockerfile                           # Multi-stage build (Node 20 build -> Python 3.12 runtime)
+├── docker-compose.yml                   # Production/development container configuration
+├── requirements.txt                     # Pinned Python backend dependencies
+├── .env.example                         # Environment configuration template
+└── README.md                            # Main project overview & startup instructions
+```
+
+---
+
+## 3. Implemented Capabilities & Layer Breakdown
+
+| Layer | Implemented Modules | Description | Status |
+|-------|---------------------|-------------|:------:|
+| **Document Ingestion** | `backend/rag.py`, `backend/chunker.py` | PyMuPDF text extraction, ligature and running line cleaning, semantic and section-based chunking across 24 chapters. | Completed |
+| **Embeddings & Indexing** | `backend/lsa.py`, `backend/rag.py` | Dual vector indexing: from-scratch LSA (TF-IDF + randomized SVD) and dense neural baseline (`bge-small-en-v1.5`). | Completed |
+| **Hybrid Retrieval** | `backend/rag.py` | Dense vector similarity + BM25 sparse keyword matching fused via Reciprocal Rank Fusion (RRF). | Completed |
+| **Cross-Encoder Reranker**| `backend/reranker.py` | 6 interpretable lexical and semantic features (coverage, proximity, density, title match, cosine, position) without heavy transformer latency. | Completed |
+| **Query Understanding** | `backend/query_proc.py` | Intent classification (direct, why/how, comparison, multi-concept), synonym expansion, and multi-turn follow-up resolution. | Completed |
+| **Coverage & Abstention** | `backend/extractive.py` | IDF-weighted query coverage checking; automatically abstains when queries fall outside Grade 6–7 syllabus. | Completed |
+| **LLM Generation** | `backend/llm.py` | Groq API integration (Llama 3.3 70B / GPT-OSS 120B) with automatic exponential backoff retry and token streaming. | Completed |
+| **Fact Verification** | `backend/grounding.py` | Post-generation claim verification comparing LLM assertions against retrieved textbook passages. | Completed |
+| **Grade Adaptation** | `backend/grade_adapt.py` | Flesch-Kincaid readability scoring and vocabulary simplification for 11–13 year old comprehension. | Completed |
+| **Assessment Generator** | `backend/mcq_gen.py`, `backend/api.py` | Generates MCQs with chapter distractors, short answers, and case-based questions (with offline cloze fallback). | Completed |
+| **FastAPI Backend** | `backend/api.py` | Asynchronous REST and Server-Sent Events (SSE) endpoints with lifespan model preloading. | Completed |
+| **React 18 Frontend** | `frontend/src/` | SPA with Chat, Practice, Test, and Teacher modes, real-time streaming, and responsive design. | Completed |
+| **Automated Testing** | `backend/tests/` | 72 automated pytest tests covering RAG pipeline, LLM client, and API contracts. | Completed (72/72 passing) |
+| **Containerization** | `Dockerfile`, `docker-compose.yml` | Multi-stage container uniting React static build with FastAPI runtime. | Completed |
+
+---
+
+## 4. Phase-by-Phase Roadmap
+
+### Phase 1 — Retrieval Core & Groundwork (Completed)
+- [x] PyMuPDF ingestion for NCERT Science Grade 6 and Grade 7 (24 chapters, ~435 pages).
+- [x] Ligature repair, running header/footer removal, sentence boundary normalization.
+- [x] Dual embedding: from-scratch LSA (TF-IDF + SVD) and `BAAI/bge-small-en-v1.5`.
+- [x] Sparse BM25 index and Reciprocal Rank Fusion (RRF).
+- [x] Baseline evaluation on rule-generated question sets (`results/retrieval_results.csv`).
+
+### Phase 2 — Reranking, Query Processing & Guardrails (Completed)
+- [x] From-scratch cross-encoder reranker with 6 interpretability features.
+- [x] Query classifier (rule-based + Naive Bayes fallback), query expansion, and follow-up resolver.
+- [x] Coverage-based out-of-scope detector with precision-recall sweep (`calibrate_oos.py` -> `results/oos_calibration.csv`).
+- [x] Flesch-Kincaid grade-level adaptation and vocabulary substitution rules.
+- [x] Rule-based cloze MCQ generator (`mcq_gen.py`) for offline operations.
+
+### Phase 3 — LLM Integration & Fast Inference (Completed)
+- [x] Integrated official Groq SDK (`backend/llm.py`) for low-latency inference.
+- [x] Structured system prompts enforcing strict textbook grounding with inline page citations (`[Class X | chYY | p.Z]`).
+- [x] Server-Sent Events (SSE) streaming endpoint (`/api/ask/stream`) with status updates:
+  1. *"Searching textbook..."*
+  2. *"Writing answer..."*
+  3. *"Verifying facts..."*
+- [x] Post-generation hallucination checker (`grounding.py`) verifying claim coverage against retrieved chunks.
+- [x] Adaptive follow-up actions: *"Explain simpler"* (with everyday analogies) and *"Give an example"*.
+
+### Phase 4 — Frontend Overhaul: React 18 + TypeScript + Tailwind (Completed)
+- [x] Replaced legacy Streamlit prototype with Vite + React 18 + TypeScript + Tailwind CSS application.
+- [x] Created `ChatView`: Live SSE token streaming, verified badges, citation accordions, interactive follow-up buttons.
+- [x] Created `PracticeView`: Chapter-specific quizzes, instant option feedback, and textbook explanations.
+- [x] Created `TestView`: Timed chapter exams, automated grading engine, and diagnostic tutor recommendations.
+- [x] Created `TeacherView`: One-click generation of printable worksheets and matching answer keys.
+- [x] Zero inline styles, centralized UI copy in `frontend/src/constants/strings.ts`.
+
+### Phase 5 — Full Test Suite & Multi-Stage Dockerization (Completed)
+- [x] Built comprehensive 72-test suite (`backend/tests/`) spanning RAG pipeline, LLM client, and API routes.
+- [x] Created multi-stage `Dockerfile`:
+  - **Stage 1 (Node.js 20)**: Builds optimized production bundle of React frontend.
+  - **Stage 2 (Python 3.12)**: Installs dependencies and runs FastAPI, serving both API endpoints and the static SPA frontend.
+- [x] Configured `docker-compose.yml` with persistent cache volumes for HuggingFace embeddings.
+
+### Phase 6 — Benchmark Curation & Curriculum Evaluation (Current / Active)
+- [ ] **Human Review of Benchmark**: Systematically review all 204+ items in `benchmark/benchmark.jsonl` using the review CLI (`python benchmark/benchmark.py review`).
+- [ ] **Curriculum Expansion**: Add ≥60 hand-written conceptual application and experimental design questions.
+- [ ] **Ablation Studies**: Re-run comparative evaluations comparing:
+  - Dense (LSA) vs Dense (BGE-small) vs BM25 vs Hybrid (RRF)
+  - With vs without cross-encoder reranker
+  - Section-aware chunker vs fixed page chunker
+
+### Phase 7 — Advanced Capabilities & Enhancements (Future)
+- [ ] **Multi-Modal Retrieval**: Extract diagrams, tables, and experimental figures from NCERT PDFs and display them alongside answers.
+- [ ] **Speech / Audio Integration**: Text-to-speech for younger readers and voice question input.
+- [ ] **Progress Tracking**: Client-side storage of student test performance over time.
+
+---
+
+## 5. How to Run the System
+
+### Option A: Docker (Recommended)
+```bash
+# 1. Copy environment variables and configure your Groq key
+cp .env.example .env
+
+# 2. Build and launch the container
+docker compose up --build
+
+# 3. Access the web interface at http://localhost:8000
+```
+
+### Option B: Local Development
+```bash
+# Terminal 1 — Backend (FastAPI)
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+uvicorn backend.api:app --reload --port 8000
+
+# Terminal 2 — Frontend (Vite + React)
+cd frontend
+npm install
+npm run dev
+
+# Terminal 3 — Run Pytests
+pytest backend/tests -v
 ```

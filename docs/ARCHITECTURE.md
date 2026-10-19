@@ -1,17 +1,5 @@
 # NCERT Science RAG Tutor — Architecture & Design Document
 
-## Project Identity
-
-| Field | Value |
-|---|---|
-| Title | Curriculum-Grounded AI Science Tutor (RAG) |
-| Programme | B.Tech CSE (Data Science), UPES |
-| Mentor | Dr. Neeraj Chugh |
-| Scope | CBSE/NCERT Grade 6 & 7 Science (24 chapters, ~435 pages) |
-| Constraint | **No LLM, no LangChain/LlamaIndex.** Allowed libraries: `pymupdf`, `numpy`, `requests`, `sentence-transformers` (baseline only). |
-
----
-
 ## 1. System Architecture
 
 ```
@@ -55,13 +43,13 @@
 │                                          └───────────┬────────────┘         │
 │                                                      │                      │
 │  ┌────────────────────────────────────────────────────▼──────────────────┐  │
-│  │                     FastAPI Backend  (api.py)                         │  │
-│  │  /ask  /mcq  /short_answer  /readability  /chapters  /health          │  │
+│  │                     FastAPI Backend  (backend/api.py)                 │  │
+│  │  /ask  /ask/stream  /explain-simpler  /practice  /test/*  /health    │  │
 │  └──────────────────────────────────────┬─────────────────────────────-─┘  │
 │                                         │                                   │
 │  ┌──────────────────────────────────────▼──────────────────────────────┐   │
-│  │                   Streamlit UI  (app.py)                             │   │
-│  │   Tutor Chat │ Practice Quiz (MCQ + SA) │ Analytics                  │   │
+│  │          Vite + React 18 + TypeScript + Tailwind UI (frontend/)     │   │
+│  │   Tutor Chat (SSE) │ Practice Mode │ Test Mode │ Teacher Studio     │   │
 │  └─────────────────────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -72,24 +60,21 @@
 
 | File | Role | Status |
 |------|------|--------|
-| `rag.py` | PDF loading, page chunker, Embedder (ST baseline), VectorStore, BM25, RRF, RAG class | ✅ |
-| `textproc.py` | Tokenizer, stopwords, light stemmer, sentence splitter (from scratch) | ✅ |
-| `lsa.py` | TF-IDF + LSA embedder (randomized SVD, from scratch) | ✅ |
-| `extractive.py` | Extractive answerer with IDF-weighted coverage-based abstention | ✅ |
-| `chunker.py` | **NEW** Section-aware chunker using font-size heading detection | ✅ |
-| `reranker.py` | **NEW** From-scratch cross-encoder reranker (6 features, no BERT) | ✅ |
-| `query_proc.py` | **NEW** Query classifier (rules + NB) + expander + follow-up handler | ✅ |
-| `grade_adapt.py` | **NEW** Flesch-Kincaid readability + grade-appropriate vocab adaptation | ✅ |
-| `mcq_gen.py` | **NEW** Cloze-deletion MCQ + short-answer generator, distractor selection | ✅ |
-| `calibrate_oos.py` | **NEW** Precision-recall sweep to calibrate abstention threshold | ✅ |
-| `metrics.py` | Hit@k, Recall@k, MRR, nDCG@k at page level | ✅ |
-| `eval_retrieval.py` | Benchmark runner; compares indexes × modes × reranker × query-expand | ✅ |
-| `benchmark.py` | Benchmark builder/reviewer/stats (rule + LLM backends) | ✅ |
-| `qgen.py` | Rule-based question generator (7 syntactic patterns + 60 OOS) | ✅ |
-| `api.py` | **NEW** FastAPI backend integrating all components | ✅ |
-| `app.py` | **NEW** Streamlit UI (tutor chat, quiz, analytics) | ✅ |
-| `tests.py` | **NEW** 47 unit tests + integration test class | ✅ |
-| `main.py` | CLI entry point (build / ask / chat) | ✅ |
+| `backend/rag.py` | PDF loading, page chunker, Embedder (ST baseline), VectorStore, BM25, RRF, RAG class | ✅ |
+| `backend/textproc.py` | Tokenizer, stopwords, light stemmer, sentence splitter (from scratch) | ✅ |
+| `backend/lsa.py` | TF-IDF + LSA embedder (randomized SVD, from scratch) | ✅ |
+| `backend/extractive.py` | Extractive answerer with IDF-weighted coverage-based abstention | ✅ |
+| `backend/chunker.py` | Section-aware chunker using font-size heading detection | ✅ |
+| `backend/reranker.py` | From-scratch cross-encoder reranker (6 features, no BERT) | ✅ |
+| `backend/query_proc.py` | Query classifier (rules + NB) + expander + follow-up handler | ✅ |
+| `backend/grade_adapt.py` | Flesch-Kincaid readability + grade-appropriate vocab adaptation | ✅ |
+| `backend/mcq_gen.py` | Cloze-deletion MCQ + short-answer generator, distractor selection | ✅ |
+| `backend/grounding.py` | Hallucination and claim-level verification against textbook passages | ✅ |
+| `backend/llm.py` | Groq LLM client with exponential backoff & SSE streaming | ✅ |
+| `backend/api.py` | FastAPI backend with lifespan loading & SSE streaming | ✅ |
+| `frontend/` | Modern Vite + React 18 + TypeScript + Tailwind CSS SPA | ✅ |
+| `backend/tests/` | 72 automated pytest tests (RAG pipeline, LLM, API) | ✅ |
+| `backend/main.py` | CLI entry point (build / ask / chat) | ✅ |
 
 ---
 
@@ -259,15 +244,14 @@ python main.py chat --cls 7 --index index_lsa --llm extractive
 ### 7.6 API + UI
 
 ```bash
-uvicorn api:app --reload --port 8000   # terminal 1
-streamlit run app.py                    # terminal 2
+uvicorn backend.api:app --reload --port 8000   # terminal 1: FastAPI backend
+cd frontend && npm run dev                     # terminal 2: React 18 UI
 ```
 
 ### 7.7 Tests
 
 ```bash
-python -m pytest tests.py -v -k "not integration"   # 47 unit tests
-python -m pytest tests.py -v                          # + integration (needs index)
+pytest backend/tests -v                        # 72 automated pytest test cases
 ```
 
 ---

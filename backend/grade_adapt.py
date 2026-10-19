@@ -15,7 +15,7 @@ Two tasks:
     b) Truncate very long sentences.
     c) Apply vocabulary swaps from a curated list.
 
-This module is used by extractive.py (opt-in) and the API/Streamlit layer.
+This module is used by extractive.py (opt-in) and the API / Frontend layer.
 """
 import math
 import re
