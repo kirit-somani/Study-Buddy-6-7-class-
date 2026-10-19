@@ -24,6 +24,8 @@ import {
 } from '../types';
 import { guidedLearnStream, explainSimpler } from '../api';
 import { CitationsAccordion } from './CitationsAccordion';
+import { MarkdownRenderer } from './MarkdownRenderer';
+import { saveHistoryItem } from '../utils/historyStorage';
 import { STRINGS } from '../constants/strings';
 
 interface HelpMeLearnViewProps {
@@ -89,6 +91,28 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
     setLessonResult(null);
     setStreamStatus('searching');
 
+    const handleLessonComplete = (data: GuidedLearnResponse) => {
+      setLessonResult(data);
+      setStreamedContent(data.content);
+      setStreamStatus('idle');
+      saveHistoryItem({
+        type: 'lesson',
+        grade: data.grade,
+        chapter: data.chapter,
+        chapterName: data.chapter_name,
+        title: data.title || `${data.chapter_name} (${data.activity})`,
+        summary: data.topic ? `Topic: ${data.topic}` : `Activity: ${data.activity}`,
+        content: data.content,
+        details: {
+          activityType: data.activity,
+          style: data.style,
+          language: data.language,
+          sourcesCount: data.sources?.length || 0,
+          verified: data.grounded,
+        },
+      });
+    };
+
     guidedLearnStream({
       params: {
         grade,
@@ -102,9 +126,7 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
       onStatus: (status) => setStreamStatus(status),
       onToken: (tok) => setStreamedContent((prev) => prev + tok),
       onDone: (data) => {
-        setLessonResult(data);
-        setStreamedContent(data.content);
-        setStreamStatus('idle');
+        handleLessonComplete(data);
       },
       onError: (err) => {
         setError(err.message || 'Failed to generate lesson.');
@@ -549,7 +571,7 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
                 </span>
               </div>
               <span className="text-[11px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-semibold">
-                Class {grade} · {chapter}
+                {STRINGS.learn.classChapterBadge.replace('{grade}', grade).replace('{chapter}', chapter)}
               </span>
             </div>
           )}
@@ -561,7 +583,7 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <span className="text-xs font-bold bg-brand-100 text-brand-700 px-2.5 py-0.5 rounded-full">
-                    Class {grade} Science
+                    {STRINGS.learn.scienceClassBadge.replace('{grade}', grade)}
                   </span>
                   <span className="text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">
                     {selectedChapterObj?.name || chapter}
@@ -589,10 +611,13 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
             </div>
 
             {/* Lesson Body */}
-            <div className="p-6 sm:p-8 space-y-4 text-slate-800 leading-relaxed text-sm sm:text-base">
+            <div className="p-6 sm:p-8 text-slate-800 leading-relaxed text-sm sm:text-base">
               {streamedContent ? (
-                <div className="prose prose-slate max-w-none whitespace-pre-line font-sans">
-                  {streamedContent}
+                <div>
+                  <MarkdownRenderer content={streamedContent} />
+                  {streamStatus === 'writing' && (
+                    <span className="inline-block w-2 h-4 ml-1 bg-brand-500 animate-pulse align-middle rounded-xs" />
+                  )}
                 </div>
               ) : (
                 <div className="py-12 text-center text-slate-400">

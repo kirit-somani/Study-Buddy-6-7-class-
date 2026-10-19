@@ -114,3 +114,28 @@ export interface GuidedLearnResponse {
   session_id: string;
 }
 
+export type HistoryType = 'lesson' | 'chat' | 'quiz' | 'practice';
+
+export interface HistoryItem {
+  id: string;
+  type: HistoryType;
+  timestamp: number;
+  grade: string;
+  chapter?: string;
+  chapterName?: string;
+  title: string;
+  summary?: string;
+  content: string;
+  details?: {
+    activityType?: string;
+    style?: string;
+    language?: string;
+    score?: number;
+    total?: number;
+    percentage?: number;
+    sourcesCount?: number;
+    verified?: boolean;
+  };
+}
+
+

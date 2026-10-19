@@ -105,7 +105,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({ chapters }) => {
                   grade === '6' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600'
                 }`}
               >
-                Class 6
+                {STRINGS.teacher.class6Btn}
               </button>
               <button
                 onClick={() => {
@@ -117,7 +117,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({ chapters }) => {
                   grade === '7' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600'
                 }`}
               >
-                Class 7
+                {STRINGS.teacher.class7Btn}
               </button>
             </div>
           </div>
@@ -254,7 +254,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({ chapters }) => {
                 )}
 
                 <div className="mt-2.5 ml-5 p-2.5 bg-blue-50/60 rounded-xl border border-blue-100 text-[11px]">
-                  <span className="font-bold text-blue-900">Answer: </span>
+                  <span className="font-bold text-blue-900">{STRINGS.teacher.answerLabel} </span>
                   <span className="text-blue-800">{item.answer}</span>
                   <p className="text-slate-500 mt-0.5 italic">{item.explanation}</p>
                 </div>

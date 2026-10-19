@@ -5,11 +5,12 @@ import { ChatView } from './components/ChatView';
 import { PracticeView } from './components/PracticeView';
 import { TestView } from './components/TestView';
 import { TeacherView } from './components/TeacherView';
+import { HistoryView } from './components/HistoryView';
 import { Chapter } from './types';
 import { fetchChapters, fetchHealth } from './api';
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'learn' | 'chat' | 'practice' | 'test' | 'teacher'>('learn');
+  const [activeTab, setActiveTab] = useState<'learn' | 'chat' | 'practice' | 'test' | 'teacher' | 'history'>('learn');
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [isBackendHealthy, setIsBackendHealthy] = useState<boolean | null>(null);
 
@@ -52,6 +53,14 @@ export const App: React.FC = () => {
   const handleNavigateToTest = (grade: string, chapter: string) => {
     setTestContext({ grade, chapter });
     setActiveTab('test');
+  };
+
+  const handleNavigateToTab = (tab: 'learn' | 'chat' | 'practice' | 'test' | 'teacher', grade?: string, chapter?: string) => {
+    if (grade && chapter) {
+      setPracticeContext({ grade, chapter });
+      setTestContext({ grade, chapter });
+    }
+    setActiveTab(tab);
   };
 
   return (
@@ -103,6 +112,13 @@ export const App: React.FC = () => {
         )}
 
         {activeTab === 'teacher' && <TeacherView chapters={chapters} />}
+
+        {activeTab === 'history' && (
+          <HistoryView
+            chapters={chapters}
+            onNavigateToTab={handleNavigateToTab}
+          />
+        )}
       </main>
     </div>
   );

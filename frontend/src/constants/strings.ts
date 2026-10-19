@@ -23,6 +23,7 @@ export const STRINGS = {
       practice: "Practice",
       test: "Chapter Quiz",
       teacher: "Teacher Studio",
+      history: "History",
     },
   },
 
@@ -90,6 +91,8 @@ export const STRINGS = {
     answerHeader: "Answer & Explanation:",
     showAnswer: "Show Model Answer",
     hideAnswer: "Hide Answer",
+    class6Btn: "Class 6",
+    class7Btn: "Class 7",
   },
 
   test: {
@@ -98,6 +101,8 @@ export const STRINGS = {
     gradeLabel: "Grade:",
     chapterLabel: "Chapter:",
     countLabel: "Questions (1–20):",
+    class6Btn: "Class 6",
+    class7Btn: "Class 7",
     startBtn: "Start Quiz",
     preparingBtn: "Preparing Quiz...",
     cancelBtn: "Cancel Quiz",
@@ -109,6 +114,7 @@ export const STRINGS = {
     correctAnswer: "Correct Answer:",
     noAnswer: "(No answer)",
     explanationLabel: "Explanation:",
+    scoreFormat: "Score: {score} out of {total}",
     quizProgress: "Class {grade} · Chapter {chapter} Quiz ({count} questions)",
     feedback: {
       high: "🌟 Fantastic job! You scored {score}/{total} ({percentage}%). You have mastered the core concepts of this chapter!",
@@ -124,6 +130,8 @@ export const STRINGS = {
     chapterLabel: "Chapter:",
     formatLabel: "Format:",
     countLabel: "Questions (1–20):",
+    class6Btn: "Class 6",
+    class7Btn: "Class 7",
     createBtn: "Create Worksheet",
     draftingBtn: "Drafting...",
     copyBtn: "Copy Printable Text",
@@ -131,6 +139,7 @@ export const STRINGS = {
     worksheetCount: "Generated Worksheet ({count} items)",
     emptyTitle: "Worksheet Generator Ready",
     emptySubtitle: "Choose a chapter, question format, and count (1 to 20) above to generate a printable worksheet with solutions.",
+    answerLabel: "Answer:",
     types: {
       mcq: "Multiple Choice Questions (MCQ)",
       shortAnswer: "Short Answer Questions",
@@ -221,6 +230,66 @@ export const STRINGS = {
       verifying: "Verifying facts against curriculum...",
     },
     verifiedBadge: "Verified from NCERT Textbook",
+    classChapterBadge: "Class {grade} · {chapter}",
+    scienceClassBadge: "Class {grade} Science",
+  },
+
+  history: {
+    title: "Learning History & Study Notes",
+    pageHeading: "Your Science Learning Log",
+    subtitle: "Review your past lessons, tutor questions, and chapter quiz results anytime.",
+    searchPlaceholder: "Search topics, questions, or chapter names...",
+    filters: {
+      all: "All Activity",
+      lessons: "Lessons",
+      chat: "Tutor Q&A",
+      quizzes: "Quizzes",
+      practice: "Practice",
+    },
+    badges: {
+      lesson: "Lesson",
+      chat: "Tutor Q&A",
+      quiz: "Chapter Quiz",
+      practice: "Practice",
+      classPrefix: "Class {grade}",
+    },
+    stats: {
+      total: "Total Activities",
+      lessons: "Lessons Completed",
+      questions: "Questions Asked",
+      quizzes: "Quizzes Taken",
+      avgScore: "Average Score",
+    },
+    empty: {
+      title: "No History Yet",
+      description: "Start exploring chapters in Help Me Learn, ask a science question in Tutor Chat, or take a chapter quiz!",
+      startLearning: "Start Learning",
+      askQuestion: "Ask a Question",
+    },
+    search: {
+      noMatchTitle: "No matching history found",
+      noMatchDesc: 'No history items matched "{query}". Try a different keyword.',
+    },
+    meta: {
+      citationsCount: "{count} textbook citations",
+      languagePrefix: "Language: {lang}",
+      verifiedNCERT: "Verified against NCERT",
+    },
+    actions: {
+      exportNotes: "Export Notes (MD)",
+      exportNotesTooltip: "Download your notes as Markdown",
+      exportJson: "JSON",
+      exportJsonTooltip: "Download backup JSON",
+      clearAll: "Clear History",
+      clearAllTooltip: "Clear all saved history",
+      clearConfirm: "Are you sure you want to delete all saved learning history? This cannot be undone.",
+      viewFull: "View Full Content",
+      reopen: "Resume in Tab",
+      delete: "Delete",
+      closeModal: "Close",
+      copyText: "Copy Text",
+      copied: "Copied!",
+    },
   },
 };
 

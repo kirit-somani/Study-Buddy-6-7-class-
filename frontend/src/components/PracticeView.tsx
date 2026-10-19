@@ -100,7 +100,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   grade === '6' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Class 6
+                {STRINGS.practice.class6Btn}
               </button>
               <button
                 onClick={() => {
@@ -112,7 +112,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   grade === '7' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Class 7
+                {STRINGS.practice.class7Btn}
               </button>
             </div>
           </div>

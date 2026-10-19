@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import { Award, CheckCircle2, XCircle, RotateCcw, ArrowRight, Play, Loader2 } from 'lucide-react';
 import { Chapter, TestQuestion, TestSubmitResponse } from '../types';
 import { startTest, submitTest } from '../api';
+import { saveHistoryItem } from '../utils/historyStorage';
 import { STRINGS } from '../constants/strings';
 
 interface TestViewProps {
@@ -62,6 +63,30 @@ export const TestView: React.FC<TestViewProps> = ({
       const res = await submitTest({ test_id: testId, answers: userAnswers });
       setResult(res);
 
+      // Save quiz result to student history
+      const chObj = chapters.find((c) => c.class === grade && c.chapter === chapter);
+      saveHistoryItem({
+        type: 'quiz',
+        grade: grade,
+        chapter: chapter,
+        chapterName: chObj?.name,
+        title: `Chapter Quiz: ${chObj?.name || `Chapter ${chapter}`}`,
+        summary: `Score: ${res.score}/${res.total} (${res.percentage}%). ${res.feedback}`,
+        content: `## 🏆 Chapter Quiz Results: ${chObj?.name || chapter}\n\n* **Score**: ${res.score} / ${res.total} (${res.percentage}%)\n* **Feedback**: ${res.feedback}\n\n### Review:\n\n${res.results
+          .map(
+            (r, i) =>
+              `**Q${i + 1}: ${r.question}**\n* Your Answer: ${r.your_answer || '(unanswered)'} ${
+                r.is_correct ? '✅' : '❌'
+              }\n* Correct Answer: ${r.correct_answer}\n* Explanation: ${r.explanation}`
+          )
+          .join('\n\n')}`,
+        details: {
+          score: res.score,
+          total: res.total,
+          percentage: res.percentage,
+        },
+      });
+
       if (res.percentage >= 60) {
         confetti({
           particleCount: 80,
@@ -114,7 +139,7 @@ export const TestView: React.FC<TestViewProps> = ({
                     grade === '6' ? 'bg-purple-600 text-white shadow-xs' : 'text-slate-600'
                   }`}
                 >
-                  Class 6
+                  {STRINGS.test.class6Btn}
                 </button>
                 <button
                   onClick={() => {
@@ -126,7 +151,7 @@ export const TestView: React.FC<TestViewProps> = ({
                     grade === '7' ? 'bg-purple-600 text-white shadow-xs' : 'text-slate-600'
                   }`}
                 >
-                  Class 7
+                  {STRINGS.test.class7Btn}
                 </button>
               </div>
             </div>
@@ -302,7 +327,9 @@ export const TestView: React.FC<TestViewProps> = ({
               <span className="text-2xl font-black text-purple-700">{result.percentage}%</span>
             </div>
             <h3 className="text-xl font-bold text-slate-800 mb-1">
-              Score: {result.score} out of {result.total}
+              {STRINGS.test.scoreFormat
+                .replace('{score}', String(result.score))
+                .replace('{total}', String(result.total))}
             </h3>
             <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed mt-2 bg-slate-50 p-3 rounded-2xl border border-slate-100">
               {result.feedback}

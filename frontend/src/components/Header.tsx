@@ -1,10 +1,9 @@
-import React from 'react';
-import { Sparkles, BookOpen, CheckCircle, GraduationCap, School } from 'lucide-react';
+import { Sparkles, BookOpen, CheckCircle, GraduationCap, School, History } from 'lucide-react';
 import { STRINGS } from '../constants/strings';
 
 interface HeaderProps {
-  activeTab: 'learn' | 'chat' | 'practice' | 'test' | 'teacher';
-  setActiveTab: (tab: 'learn' | 'chat' | 'practice' | 'test' | 'teacher') => void;
+  activeTab: 'learn' | 'chat' | 'practice' | 'test' | 'teacher' | 'history';
+  setActiveTab: (tab: 'learn' | 'chat' | 'practice' | 'test' | 'teacher' | 'history') => void;
   isBackendHealthy: boolean | null;
 }
 
@@ -92,6 +91,18 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, isBacke
           >
             <School className="w-3.5 h-3.5" />
             <span>{STRINGS.header.tabs.teacher}</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('history')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+              activeTab === 'history'
+                ? 'bg-white text-brand-700 shadow-sm font-bold'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+            }`}
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>{STRINGS.header.tabs.history}</span>
           </button>
         </nav>
 

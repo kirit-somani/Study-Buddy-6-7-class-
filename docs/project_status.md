@@ -67,8 +67,17 @@ The table below details all core components and their current implementation fil
    - Diagnostic tutor feedback providing tailored recommendations for weaker areas.
 5. **TeacherView** ([`frontend/src/components/TeacherView.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/TeacherView.tsx)):
    - Teacher Studio for compiling printable homework worksheets and answer keys.
-6. **Header** ([`frontend/src/components/Header.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/Header.tsx)):
-   - Class selector (Grade 6 & Grade 7), chapter dropdown, and session management.
+6. **HistoryView** ([`frontend/src/components/HistoryView.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/HistoryView.tsx)):
+   - Student Learning History & Study Notes dashboard with real-time statistics (total activities, lessons, questions asked, average quiz score).
+   - Filterable by activity type (All, Lessons, Tutor Q&A, Quizzes, Practice) with real-time keyword search.
+   - Rich full-content reader modal with full markdown rendering, copy-to-clipboard, and one-click "Resume in Tab".
+   - Export study notes as Markdown (`.md`) or raw JSON backup, and delete/clear controls.
+   - Backed by persistent browser storage ([`frontend/src/utils/historyStorage.ts`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/utils/historyStorage.ts)) with automatic recording from lessons, chat, and quizzes.
+7. **MarkdownRenderer** ([`frontend/src/components/MarkdownRenderer.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/MarkdownRenderer.tsx)):
+   - Rich web rendering for all generated lessons and tutor answers via `react-markdown` and `remark-gfm`.
+   - Converts markdown headings, bold keywords, dividers, callout quotes, code, and structured tables into styled, responsive web elements.
+8. **Header** ([`frontend/src/components/Header.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/Header.tsx)):
+   - Unified navigation across Help Me Learn, Tutor Chat, Practice, Chapter Quiz, Teacher Studio, and History.
 
 ---
 

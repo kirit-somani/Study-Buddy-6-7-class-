@@ -12,6 +12,8 @@ import {
 import { Chapter, ChatMessage, StreamStatus } from '../types';
 import { askQuestionStream, explainSimpler } from '../api';
 import { CitationsAccordion } from './CitationsAccordion';
+import { MarkdownRenderer } from './MarkdownRenderer';
+import { saveHistoryItem } from '../utils/historyStorage';
 import { STRINGS } from '../constants/strings';
 
 interface ChatViewProps {
@@ -105,12 +107,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
         );
       },
       onDone: (data) => {
+        const finalAnswer = data.answer || accumulatedTokens;
         setMessages((prev) =>
           prev.map((m) =>
             m.id === botMsgId
               ? {
                   ...m,
-                  content: data.answer || accumulatedTokens,
+                  content: finalAnswer,
                   sources: data.sources || [],
                   grounded: data.grounded,
                   limitation_message: data.limitation_message,
@@ -120,6 +123,26 @@ export const ChatView: React.FC<ChatViewProps> = ({
           )
         );
         setStreamStatus('idle');
+
+        // Automatically save Q&A to history
+        if (finalAnswer && !data.limitation_message) {
+          const matchedCh = chapters.find(
+            (c) => c.class === selectedGrade && c.chapter === selectedChapter
+          );
+          saveHistoryItem({
+            type: 'chat',
+            grade: selectedGrade || '6',
+            chapter: selectedChapter || undefined,
+            chapterName: matchedCh?.name,
+            title: q,
+            summary: finalAnswer.slice(0, 160).replace(/[#*`]/g, '') + '...',
+            content: `### ❓ Question\n${q}\n\n---\n\n### 💡 Answer\n${finalAnswer}`,
+            details: {
+              sourcesCount: data.sources?.length || 0,
+              verified: data.grounded,
+            },
+          });
+        }
       },
       onError: (err) => {
         setErrorMessage(err.message || STRINGS.chat.errors.general);
@@ -331,12 +354,18 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 </div>
               )}
 
-              {/* Message text formatted with simple markdown-like rendering */}
+              {/* Message text formatted with markdown rendering */}
               {(!msg.limitation_message || msg.content !== msg.limitation_message) && (
-                <div className="whitespace-pre-wrap selection:bg-brand-100">
-                  {msg.content}
-                  {msg.isStreaming && (
-                    <span className="inline-block w-1.5 h-4 ml-1 bg-brand-500 animate-pulse align-middle" />
+                <div>
+                  {msg.role === 'user' ? (
+                    <div className="whitespace-pre-wrap">{msg.content}</div>
+                  ) : (
+                    <div>
+                      <MarkdownRenderer content={msg.content} />
+                      {msg.isStreaming && (
+                        <span className="inline-block w-1.5 h-4 ml-1 bg-brand-500 animate-pulse align-middle" />
+                      )}
+                    </div>
                   )}
                 </div>
               )}
