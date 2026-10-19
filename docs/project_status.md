@@ -5,9 +5,10 @@
 | Metric / Dimension | Current Value | Status |
 |--------------------|---------------|:------:|
 | **Overall Pipeline** | End-to-End Operational | Fully Functional |
-| **FastAPI Backend** | 8 Endpoints (`/api/ask/stream`, `/api/practice`, etc.) | Fully Functional |
+| **FastAPI Backend** | 10 Endpoints (`/api/guided-learn/stream`, `/api/ask/stream`, etc.) | Fully Functional |
 | **Frontend UI** | Vite + React 18 + TypeScript + Tailwind CSS | Fully Functional |
-| **Automated Tests** | `backend/tests/` (72 test cases) | **72/72 PASSED (100%)** |
+| **Guided Learning** | "Help Me Learn" Prompt-Free Learning Assistant | Operational |
+| **Automated Tests** | `backend/tests/` (85 test cases) | **85/85 PASSED (100%)** |
 | **Textbook Scope** | NCERT Curiosity Science Class 6 & Class 7 (24 chapters) | 1,157 chunks indexed |
 | **Retrieval Architecture**| Hybrid (Dense LSA/BGE + BM25) + Cross-Encoder Reranker | Fully Functional |
 | **LLM Generation** | Groq API (`llama-3.3-70b-versatile` / `openai/gpt-oss-120b`) | Operational with Fallback |
@@ -32,10 +33,11 @@ The table below details all core components and their current implementation fil
 | **Generative LLM Engine** | [`backend/llm.py`](file:///Users/kiritsomani/Desktop/ncert_rag/backend/llm.py) | Official Groq Python SDK with exponential backoff and SSE token streaming | ✅ Operational |
 | **Grounding Verification** | [`backend/grounding.py`](file:///Users/kiritsomani/Desktop/ncert_rag/backend/grounding.py) | Sentence-level claim verification against retrieved textbook chunks | ✅ Operational |
 | **Grade Adaptation** | [`backend/grade_adapt.py`](file:///Users/kiritsomani/Desktop/ncert_rag/backend/grade_adapt.py) | Flesch-Kincaid readability scoring & grade vocabulary substitution | ✅ Operational |
+| **Prompt Builder & Guided Learning** | [`backend/prompt_builder.py`](file:///Users/kiritsomani/Desktop/ncert_rag/backend/prompt_builder.py) | Prompt-free learning templates, input sanitization, chapter coverage & structured lesson generation | ✅ Operational |
 | **Assessment Engine** | [`backend/mcq_gen.py`](file:///Users/kiritsomani/Desktop/ncert_rag/backend/mcq_gen.py) | Cloze-deletion MCQs with chapter distractors + LLM question generator | ✅ Operational |
-| **FastAPI Backend Service** | [`backend/api.py`](file:///Users/kiritsomani/Desktop/ncert_rag/backend/api.py) | 8 REST & SSE endpoints, lifespan startup loading, session memory | ✅ Operational |
-| **React 18 Frontend UI** | [`frontend/src/`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src) | Vite + React + TypeScript + Tailwind SPA (Chat, Practice, Test, Teacher modes) | ✅ Operational |
-| **Test Suites** | [`backend/tests/`](file:///Users/kiritsomani/Desktop/ncert_rag/backend/tests) | 72 automated pytest test cases | ✅ **72/72 Passed** |
+| **FastAPI Backend Service** | [`backend/api.py`](file:///Users/kiritsomani/Desktop/ncert_rag/backend/api.py) | 10 REST & SSE endpoints, lifespan startup loading, session memory | ✅ Operational |
+| **React 18 Frontend UI** | [`frontend/src/`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src) | Vite + React + TypeScript + Tailwind SPA (Help Me Learn, Chat, Practice, Test, Teacher modes) | ✅ Operational |
+| **Test Suites** | [`backend/tests/`](file:///Users/kiritsomani/Desktop/ncert_rag/backend/tests) | 85 automated pytest test cases | ✅ **85/85 Passed** |
 
 ---
 
@@ -46,20 +48,26 @@ The table below details all core components and their current implementation fil
 > The initial Streamlit prototype (`app.py`) was phased out in favor of a modern, decoupled Single Page Application (SPA) located in `frontend/`.
 
 ### Implemented Frontend Views:
-1. **ChatView** ([`frontend/src/components/ChatView.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/ChatView.tsx)):
+1. **HelpMeLearnView** ([`frontend/src/components/HelpMeLearnView.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/HelpMeLearnView.tsx)):
+   - **"Help Me Learn"** Prompt-Free AI Learning Assistant for Class 6 & 7 students.
+   - 4-step intuitive guided selector (Class $\to$ Dynamic Chapter $\to$ 6 Activity Cards $\to$ Optional Preferences).
+   - Real-time token streaming with live progress states (*"Searching textbook..."* $\to$ *"Writing lesson..."* $\to$ *"Verifying facts..."*).
+   - Structured pedagogical layout (Heading, Introduction, Core Concepts, Key Definitions, Real-World Examples, Key Points, Revision Summary, Comprehension Questions).
+   - Expandable textbook citations accordion and one-click follow-up action buttons (*"Explain Simpler"*, *"Another Example"*, *"Difficult Word Breakdown"*, *"Summarize Chapter"*, *"Ask Me 5 Questions"*, *"Test My Understanding"*).
+2. **ChatView** ([`frontend/src/components/ChatView.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/ChatView.tsx)):
    - Token-by-token streaming via Server-Sent Events (SSE).
    - Real-time status badge indicators (*"Searching textbook..."* $\to$ *"Writing answer..."* $\to$ *"Verifying facts..."*).
    - Expandable citations accordion with textbook source tags (`[Class 6 | ch03 | p.4]`).
    - Quick follow-up actions: *"Explain simpler"* and *"Give an example"*.
-2. **PracticeView** ([`frontend/src/components/PracticeView.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/PracticeView.tsx)):
+3. **PracticeView** ([`frontend/src/components/PracticeView.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/PracticeView.tsx)):
    - Interactive multiple-choice, short-answer, and case-based practice problems.
    - Immediate option validation with correct answer reveals and textbook explanations.
-3. **TestView** ([`frontend/src/components/TestView.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/TestView.tsx)):
+4. **TestView** ([`frontend/src/components/TestView.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/TestView.tsx)):
    - Chapter assessment tests with timer, answer submission, and automated score percentage calculation.
    - Diagnostic tutor feedback providing tailored recommendations for weaker areas.
-4. **TeacherView** ([`frontend/src/components/TeacherView.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/TeacherView.tsx)):
+5. **TeacherView** ([`frontend/src/components/TeacherView.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/TeacherView.tsx)):
    - Teacher Studio for compiling printable homework worksheets and answer keys.
-5. **Header** ([`frontend/src/components/Header.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/Header.tsx)):
+6. **Header** ([`frontend/src/components/Header.tsx`](file:///Users/kiritsomani/Desktop/ncert_rag/frontend/src/components/Header.tsx)):
    - Class selector (Grade 6 & Grade 7), chapter dropdown, and session management.
 
 ---
@@ -75,6 +83,8 @@ All endpoints are hosted via FastAPI in [`backend/api.py`](file:///Users/kiritso
 | `/api/ask` | POST | Grounded answering with citations & grounding check | JSON |
 | `/api/ask/stream` | POST | Real-time token streaming with stage updates | Server-Sent Events (SSE) |
 | `/api/explain-simpler` | POST | Re-explanation for younger students using analogies | JSON |
+| `/api/guided-learn` | POST | Prompt-free guided lesson generation from student selections | JSON |
+| `/api/guided-learn/stream` | POST | Real-time token streaming for guided lessons with citations | Server-Sent Events (SSE) |
 | `/api/practice` | POST | Textbook-grounded practice questions (MCQs, short answer) | JSON |
 | `/api/test/start` | POST | Generate chapter test questions without answers | JSON |
 | `/api/test/submit` | POST | Grade chapter quiz with constructive diagnostics | JSON |
@@ -98,7 +108,7 @@ backend/tests/test_llm.py::test_normalize_messages PASSED               [ 11%]
 backend/tests/test_rag_pipeline.py::TestIntegration::test_retrieve_returns_chunks PASSED [ 98%]
 backend/tests/test_rag_pipeline.py::TestIntegration::test_hybrid_retrieval PASSED        [100%]
 
-============================== 72 passed in 9.68s ==============================
+============================== 85 passed in 204.21s ==============================
 ```
 
 ---

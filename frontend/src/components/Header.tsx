@@ -3,8 +3,8 @@ import { Sparkles, BookOpen, CheckCircle, GraduationCap, School } from 'lucide-r
 import { STRINGS } from '../constants/strings';
 
 interface HeaderProps {
-  activeTab: 'chat' | 'practice' | 'test' | 'teacher';
-  setActiveTab: (tab: 'chat' | 'practice' | 'test' | 'teacher') => void;
+  activeTab: 'learn' | 'chat' | 'practice' | 'test' | 'teacher';
+  setActiveTab: (tab: 'learn' | 'chat' | 'practice' | 'test' | 'teacher') => void;
   isBackendHealthy: boolean | null;
 }
 
@@ -34,6 +34,18 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, isBacke
 
         {/* Navigation Tabs */}
         <nav className="flex items-center gap-1.5 bg-slate-100/90 p-1 rounded-2xl border border-slate-200 text-xs font-semibold">
+          <button
+            onClick={() => setActiveTab('learn')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
+              activeTab === 'learn'
+                ? 'bg-gradient-to-r from-brand-600 to-indigo-600 text-white shadow-sm font-bold'
+                : 'text-slate-700 hover:text-slate-900 hover:bg-white/50'
+            }`}
+          >
+            <Sparkles className={`w-3.5 h-3.5 ${activeTab === 'learn' ? 'text-amber-300' : 'text-amber-500'}`} />
+            <span>{STRINGS.header.tabs.learn}</span>
+          </button>
+
           <button
             onClick={() => setActiveTab('chat')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${

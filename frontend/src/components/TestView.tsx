@@ -7,12 +7,18 @@ import { STRINGS } from '../constants/strings';
 
 interface TestViewProps {
   chapters: Chapter[];
+  initialGrade?: string;
+  initialChapter?: string;
 }
 
-export const TestView: React.FC<TestViewProps> = ({ chapters }) => {
-  const [grade, setGrade] = useState<string>('6');
+export const TestView: React.FC<TestViewProps> = ({
+  chapters,
+  initialGrade = '6',
+  initialChapter,
+}) => {
+  const [grade, setGrade] = useState<string>(initialGrade);
   const [chapter, setChapter] = useState<string>(
-    chapters.find((c) => c.class === '6')?.chapter || 'ch01'
+    initialChapter || (chapters.find((c) => c.class === initialGrade)?.chapter || 'ch01')
   );
   const [numQuestions, setNumQuestions] = useState<number>(5);
 

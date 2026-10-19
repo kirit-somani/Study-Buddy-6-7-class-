@@ -17,9 +17,14 @@ import { STRINGS } from '../constants/strings';
 interface ChatViewProps {
   chapters: Chapter[];
   onNavigateToPractice: (grade: string, chapter: string) => void;
+  onNavigateToLearn?: (grade?: string, chapter?: string) => void;
 }
 
-export const ChatView: React.FC<ChatViewProps> = ({ chapters, onNavigateToPractice }) => {
+export const ChatView: React.FC<ChatViewProps> = ({
+  chapters,
+  onNavigateToPractice,
+  onNavigateToLearn,
+}) => {
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
     return [
       {
@@ -255,6 +260,24 @@ export const ChatView: React.FC<ChatViewProps> = ({ chapters, onNavigateToPracti
           <span className="hidden sm:inline">{STRINGS.chat.actions.resetChat}</span>
         </button>
       </div>
+
+      {/* Guided Learning Banner */}
+      {onNavigateToLearn && (
+        <div className="mb-2 p-3 rounded-2xl bg-gradient-to-r from-brand-50 to-indigo-50 border border-brand-200/80 flex items-center justify-between gap-3 text-xs shadow-2xs">
+          <div className="flex items-center gap-2 text-brand-900 font-medium">
+            <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
+            <span>{STRINGS.learn.chatBanner.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateToLearn(selectedGrade, selectedChapter)}
+            className="px-3 py-1 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold shrink-0 transition-all shadow-2xs active:scale-95"
+          >
+            {STRINGS.learn.chatBanner.cta}
+          </button>
+        </div>
+      )}
+
 
       {/* Error Notice */}
       {errorMessage && (

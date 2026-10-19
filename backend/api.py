@@ -42,6 +42,7 @@ load_dotenv(os.path.join(ROOT_DIR, ".env"))
 load_dotenv(os.path.join(BACKEND_DIR, ".env"))
 
 import llm
+import prompt_builder
 from extractive import ExtractiveAnswerer
 from grade_adapt import format_adapted_answer
 from grounding import GroundingChecker
@@ -293,6 +294,32 @@ class TestSubmitResponse(BaseModel):
     percentage: int
     feedback: str
     results: List[TestQuestionResult]
+
+
+class GuidedLearnRequest(BaseModel):
+    grade: str = Field(..., description="Grade '6' or '7'")
+    chapter: str = Field(..., description="Chapter code e.g. 'ch01'")
+    activity: str = Field("teach_chapter", description="Activity key: 'teach_chapter', 'explain_topic', 'give_examples', 'difficult_concept', 'practice', 'test'")
+    topic: Optional[str] = Field(None, description="Optional topic or concept")
+    style: Optional[str] = Field("simple", description="'simple', 'step_by_step', or 'detailed'")
+    language: Optional[str] = Field("english", description="'english', 'hindi', or 'hinglish'")
+    session_id: Optional[str] = Field(None, description="Anonymous session ID for multi-turn learning")
+
+
+class GuidedLearnResponse(BaseModel):
+    grade: str
+    chapter: str
+    chapter_name: str
+    activity: str
+    topic: Optional[str] = None
+    style: str
+    language: str
+    title: str
+    content: str
+    sources: List[SourceItem]
+    grounded: bool
+    suggested_followups: List[str]
+    session_id: str
 
 
 # ---------------------------------------------------------------------------
@@ -973,6 +1000,226 @@ async def test_submit(req: TestSubmitRequest):
         percentage=percentage,
         feedback=feedback,
         results=results,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Prompt-Free Guided Learning ('Help Me Learn') Endpoints
+# ---------------------------------------------------------------------------
+def _prepare_guided_learn_context(rag: RAG, reranker: Optional[Reranker], req: GuidedLearnRequest):
+    """Validate selections and retrieve comprehensive chapter or focused topic passages."""
+    if req.grade not in ("6", "7"):
+        raise HTTPException(status_code=400, detail="Invalid grade. Must be '6' or '7'.")
+
+    chapter_chunks = [
+        c for c in rag.chunks if c["class"] == req.grade and c["chapter"] == req.chapter
+    ]
+    if not chapter_chunks:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No textbook content found for Class {req.grade} Chapter {req.chapter}",
+        )
+
+    ch_name = CHAPTER_TITLES.get((req.grade, req.chapter), f"Chapter {req.chapter.replace('ch', '')}")
+    clean_topic = prompt_builder.sanitize_topic(req.topic)
+    style = req.style if req.style in prompt_builder.SUPPORTED_STYLES else "simple"
+    lang = req.language if req.language in prompt_builder.SUPPORTED_LANGUAGES else "english"
+    activity = req.activity if req.activity in prompt_builder.SUPPORTED_ACTIVITIES else "teach_chapter"
+
+    sorted_chunks = sorted(chapter_chunks, key=lambda x: (x.get("page", 0), x.get("id", 0)))
+
+    if activity == "teach_chapter":
+        total = len(sorted_chunks)
+        if total <= 12:
+            hits = list(sorted_chunks)
+        else:
+            indices = [int(i * (total - 1) / 9) for i in range(10)]
+            seen = set()
+            hits = []
+            for idx in indices:
+                if idx not in seen and idx < total:
+                    seen.add(idx)
+                    hits.append(sorted_chunks[idx])
+
+        if clean_topic:
+            topic_hits = rag.retrieve(clean_topic, k=4, cls=req.grade, chapter=req.chapter, mode=RETRIEVAL_MODE)
+            seen_ids = {c["id"] for c in hits}
+            for th in topic_hits:
+                if th["id"] not in seen_ids:
+                    hits.append(th)
+                    seen_ids.add(th["id"])
+    else:
+        query_text = clean_topic or ch_name
+        if activity == "give_examples":
+            search_query = f"{query_text} example activity observe everyday life"
+        elif activity == "difficult_concept":
+            search_query = f"{query_text} explanation why how principle define"
+        else:
+            search_query = f"{query_text} concept definition"
+
+        hits = rag.retrieve(search_query, k=8, cls=req.grade, chapter=req.chapter, mode=RETRIEVAL_MODE)
+        if reranker is not None and hits:
+            hits = reranker.rerank(search_query, hits, top_k=6)
+        if not hits:
+            hits = sorted_chunks[:6]
+
+    return ch_name, clean_topic, style, lang, activity, hits
+
+
+@app.post("/api/guided-learn", response_model=GuidedLearnResponse)
+async def guided_learn(req: GuidedLearnRequest):
+    """
+    Prompt-Free Guided Learning Assistant ('Help Me Learn').
+    Automatically builds instructions from student selections,
+    retrieves curriculum passages with comprehensive chapter or topic coverage,
+    generates grounded structured lessons, verifies claims, and offers follow-up actions.
+    """
+    rag: RAG = app.state.rag
+    reranker: Optional[Reranker] = app.state.reranker
+    grounding_checker: GroundingChecker = app.state.grounding_checker
+
+    ch_name, clean_topic, style, lang, activity, hits = await asyncio.to_thread(
+        _prepare_guided_learn_context, rag, reranker, req
+    )
+
+    sid, sdata = _get_or_create_session(req.session_id, rag)
+    sdata["last_hits"] = hits
+    sources = _format_sources(hits)
+
+    messages = prompt_builder.build_guided_messages(
+        grade=req.grade,
+        chapter=req.chapter,
+        chapter_title=ch_name,
+        activity=activity,
+        topic=clean_topic,
+        style=style,
+        language=lang,
+        context_chunks=hits,
+    )
+
+    try:
+        raw_content = await asyncio.to_thread(llm.generate, messages, temperature=0.3, max_tokens=2048)
+    except Exception:
+        raw_content = prompt_builder.build_extractive_guided_lesson(
+            grade=req.grade,
+            chapter=req.chapter,
+            chapter_title=ch_name,
+            activity=activity,
+            topic=clean_topic,
+            chunks=hits,
+        )
+
+    g_result = await asyncio.to_thread(grounding_checker.check, raw_content, hits)
+    is_grounded = bool(g_result and g_result.grounding_score >= 0.70)
+
+    title = f"{ch_name}" + (f": {clean_topic}" if clean_topic else "")
+    suggested = prompt_builder.get_suggested_followups(activity)
+
+    _append_session_turn(sdata, f"Help Me Learn: {title} ({activity})", raw_content)
+
+    return GuidedLearnResponse(
+        grade=req.grade,
+        chapter=req.chapter,
+        chapter_name=ch_name,
+        activity=activity,
+        topic=clean_topic,
+        style=style,
+        language=lang,
+        title=title,
+        content=raw_content,
+        sources=sources,
+        grounded=is_grounded,
+        suggested_followups=suggested,
+        session_id=sid,
+    )
+
+
+@app.post("/api/guided-learn/stream")
+async def guided_learn_stream(req: GuidedLearnRequest):
+    """
+    Streaming endpoint for Guided Learning Assistant via Server-Sent Events (SSE).
+    """
+    rag: RAG = app.state.rag
+    reranker: Optional[Reranker] = app.state.reranker
+    grounding_checker: GroundingChecker = app.state.grounding_checker
+
+    ch_name, clean_topic, style, lang, activity, hits = await asyncio.to_thread(
+        _prepare_guided_learn_context, rag, reranker, req
+    )
+
+    sid, sdata = _get_or_create_session(req.session_id, rag)
+    sdata["last_hits"] = hits
+    sources = _format_sources(hits)
+
+    messages = prompt_builder.build_guided_messages(
+        grade=req.grade,
+        chapter=req.chapter,
+        chapter_title=ch_name,
+        activity=activity,
+        topic=clean_topic,
+        style=style,
+        language=lang,
+        context_chunks=hits,
+    )
+
+    async def event_generator():
+        yield f"event: status\ndata: {json.dumps({'status': 'searching'})}\n\n"
+        await asyncio.sleep(0.05)
+
+        yield f"event: status\ndata: {json.dumps({'status': 'writing'})}\n\n"
+        accumulated = []
+
+        try:
+            for token in llm.stream_generate(messages, temperature=0.3, max_tokens=2048):
+                accumulated.append(token)
+                yield f"event: token\ndata: {json.dumps({'token': token})}\n\n"
+            full_content = "".join(accumulated)
+        except Exception:
+            full_content = prompt_builder.build_extractive_guided_lesson(
+                grade=req.grade,
+                chapter=req.chapter,
+                chapter_title=ch_name,
+                activity=activity,
+                topic=clean_topic,
+                chunks=hits,
+            )
+            for word in full_content.split(" "):
+                yield f"event: token\ndata: {json.dumps({'token': word + ' '})}\n\n"
+                await asyncio.sleep(0.01)
+
+        yield f"event: status\ndata: {json.dumps({'status': 'verifying'})}\n\n"
+        g_result = await asyncio.to_thread(grounding_checker.check, full_content, hits)
+        is_grounded = bool(g_result and g_result.grounding_score >= 0.70)
+
+        title = f"{ch_name}" + (f": {clean_topic}" if clean_topic else "")
+        suggested = prompt_builder.get_suggested_followups(activity)
+        _append_session_turn(sdata, f"Help Me Learn: {title} ({activity})", full_content)
+
+        done_payload = {
+            "grade": req.grade,
+            "chapter": req.chapter,
+            "chapter_name": ch_name,
+            "activity": activity,
+            "topic": clean_topic,
+            "style": style,
+            "language": lang,
+            "title": title,
+            "content": full_content,
+            "sources": [s.model_dump() for s in sources],
+            "grounded": is_grounded,
+            "suggested_followups": suggested,
+            "session_id": sid,
+        }
+        yield f"event: done\ndata: {json.dumps(done_payload)}\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
     )
 
 

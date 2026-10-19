@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Header } from './components/Header';
+import { HelpMeLearnView } from './components/HelpMeLearnView';
 import { ChatView } from './components/ChatView';
 import { PracticeView } from './components/PracticeView';
 import { TestView } from './components/TestView';
@@ -8,12 +9,17 @@ import { Chapter } from './types';
 import { fetchChapters, fetchHealth } from './api';
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'chat' | 'practice' | 'test' | 'teacher'>('chat');
+  const [activeTab, setActiveTab] = useState<'learn' | 'chat' | 'practice' | 'test' | 'teacher'>('learn');
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [isBackendHealthy, setIsBackendHealthy] = useState<boolean | null>(null);
 
-  // Navigate to practice with pre-filled chapter
+  // Pre-filled chapter contexts
   const [practiceContext, setPracticeContext] = useState<{ grade: string; chapter: string }>({
+    grade: '6',
+    chapter: 'ch01',
+  });
+
+  const [testContext, setTestContext] = useState<{ grade: string; chapter: string }>({
     grade: '6',
     chapter: 'ch01',
   });
@@ -27,6 +33,7 @@ export const App: React.FC = () => {
       setChapters(data);
       if (data.length > 0) {
         setPracticeContext({ grade: data[0].class, chapter: data[0].chapter });
+        setTestContext({ grade: data[0].class, chapter: data[0].chapter });
       }
     });
 
@@ -42,6 +49,11 @@ export const App: React.FC = () => {
     setActiveTab('practice');
   };
 
+  const handleNavigateToTest = (grade: string, chapter: string) => {
+    setTestContext({ grade, chapter });
+    setActiveTab('test');
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
       <Header
@@ -51,10 +63,26 @@ export const App: React.FC = () => {
       />
 
       <main className="flex-1">
+        {activeTab === 'learn' && (
+          <HelpMeLearnView
+            chapters={chapters}
+            onNavigateToPractice={handleNavigateToPractice}
+            onNavigateToTest={handleNavigateToTest}
+            initialGrade={practiceContext.grade}
+            initialChapter={practiceContext.chapter}
+          />
+        )}
+
         {activeTab === 'chat' && (
           <ChatView
             chapters={chapters}
             onNavigateToPractice={handleNavigateToPractice}
+            onNavigateToLearn={(grade, chapter) => {
+              if (grade && chapter) {
+                setPracticeContext({ grade, chapter });
+              }
+              setActiveTab('learn');
+            }}
           />
         )}
 
@@ -66,7 +94,13 @@ export const App: React.FC = () => {
           />
         )}
 
-        {activeTab === 'test' && <TestView chapters={chapters} />}
+        {activeTab === 'test' && (
+          <TestView
+            chapters={chapters}
+            initialGrade={testContext.grade}
+            initialChapter={testContext.chapter}
+          />
+        )}
 
         {activeTab === 'teacher' && <TeacherView chapters={chapters} />}
       </main>

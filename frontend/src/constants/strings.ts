@@ -18,6 +18,7 @@ export const STRINGS = {
       offline: "Backend Offline",
     },
     tabs: {
+      learn: "Help Me Learn",
       chat: "Tutor Chat",
       practice: "Practice",
       test: "Chapter Quiz",
@@ -136,4 +137,90 @@ export const STRINGS = {
       caseBased: "Case-based Passage Questions",
     },
   },
+
+  learn: {
+    title: "Help Me Learn",
+    tagline: "Prompt-Free AI Learning Assistant",
+    subtitle: "No prompt writing needed! Just pick what you want to learn, and your AI Tutor will prepare a complete textbook lesson.",
+    chatBanner: {
+      text: "Not sure how to ask your question?",
+      cta: "Try 'Help Me Learn' for one-click guided lessons!",
+    },
+    step1: {
+      title: "1. Choose Your Class",
+      class6Title: "Class 6",
+      class6Sub: "Curiosity Science (12 Chapters)",
+      class7Title: "Class 7",
+      class7Sub: "Curiosity Science (12 Chapters)",
+    },
+    step2: {
+      title: "2. Choose Your Chapter",
+      selectPlaceholder: "Select textbook chapter...",
+    },
+    step3: {
+      title: "3. What would you like to do?",
+      activities: {
+        teach_chapter: {
+          title: "Teach Me This Chapter",
+          desc: "Complete structured lesson covering all major concepts, definitions, and facts.",
+          badge: "Full Lesson",
+        },
+        explain_topic: {
+          title: "Explain a Topic",
+          desc: "Focused breakdown of a specific concept with clear explanations.",
+          badge: "Concept Focus",
+        },
+        give_examples: {
+          title: "Give Me Examples",
+          desc: "Relatable real-world illustrations, activities, and everyday observations.",
+          badge: "Real Life",
+        },
+        difficult_concept: {
+          title: "Understand a Difficult Concept",
+          desc: "Tackle tricky ideas with simple analogies and easy step-by-step logic.",
+          badge: "Deep Dive",
+        },
+        practice: {
+          title: "Practice Questions",
+          desc: "Test what you know with instant feedback and textbook explanations.",
+          badge: "Interactive",
+        },
+        test: {
+          title: "Test My Knowledge",
+          desc: "Take a timed chapter quiz and get a diagnostic report with score.",
+          badge: "Assessment",
+        },
+      },
+    },
+    step4: {
+      title: "4. Optional Preferences",
+      topicLabel: "Specific Topic or Question (Optional):",
+      topicPlaceholder: "e.g., Types of magnets, Water cycle, Conduction...",
+      styleLabel: "Explanation Style:",
+      styles: {
+        simple: "Simple & Friendly 🎈",
+        step_by_step: "Step by Step 🪜",
+        detailed: "Detailed & In-Depth 🔬",
+      },
+      languageLabel: "Language:",
+      languages: {
+        english: "English 🇬🇧",
+        hindi: "Hindi 🇮🇳",
+        hinglish: "Hinglish 🗣️",
+      },
+    },
+    actions: {
+      start: "Start Learning 🚀",
+      loading: "Preparing Your Lesson...",
+      changeSelection: "Choose Another Chapter / Topic",
+      followupTitle: "What would you like to do next?",
+    },
+    status: {
+      searching: "Searching NCERT textbook pages...",
+      writing: "Writing your personalized lesson...",
+      verifying: "Verifying facts against curriculum...",
+    },
+    verifiedBadge: "Verified from NCERT Textbook",
+  },
 };
+

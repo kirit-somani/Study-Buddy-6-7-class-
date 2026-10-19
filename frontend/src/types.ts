@@ -75,3 +75,42 @@ export interface TestSubmitResponse {
   feedback: string;
   results: TestQuestionResult[];
 }
+
+export type GuidedLearnActivity =
+  | 'teach_chapter'
+  | 'explain_topic'
+  | 'give_examples'
+  | 'difficult_concept'
+  | 'practice'
+  | 'test';
+
+export type GuidedLearnStyle = 'simple' | 'step_by_step' | 'detailed';
+
+export type GuidedLearnLanguage = 'english' | 'hindi' | 'hinglish';
+
+export interface GuidedLearnRequest {
+  grade: string;
+  chapter: string;
+  activity: GuidedLearnActivity;
+  topic?: string;
+  style?: GuidedLearnStyle;
+  language?: GuidedLearnLanguage;
+  session_id?: string;
+}
+
+export interface GuidedLearnResponse {
+  grade: string;
+  chapter: string;
+  chapter_name: string;
+  activity: string;
+  topic?: string | null;
+  style: string;
+  language: string;
+  title: string;
+  content: string;
+  sources: SourceItem[];
+  grounded: boolean;
+  suggested_followups: string[];
+  session_id: string;
+}
+

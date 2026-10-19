@@ -1,4 +1,4 @@
-import { Chapter, PracticeResponse, StreamStatus, TestStartResponse, TestSubmitResponse } from './types';
+import { Chapter, GuidedLearnRequest, GuidedLearnResponse, PracticeResponse, StreamStatus, TestStartResponse, TestSubmitResponse } from './types';
 
 export const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -209,3 +209,116 @@ export async function submitTest(params: {
 
   return await res.json();
 }
+
+export async function fetchGuidedLearn(params: GuidedLearnRequest): Promise<GuidedLearnResponse> {
+  const sessionId = params.session_id || getSessionId();
+  const res = await fetch(`${API_BASE}/api/guided-learn`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...params, session_id: sessionId }),
+  });
+
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.detail || 'Failed to generate guided lesson.');
+  }
+
+  return await res.json();
+}
+
+export function guidedLearnStream({
+  params,
+  onStatus,
+  onToken,
+  onDone,
+  onError,
+}: {
+  params: GuidedLearnRequest;
+  onStatus: (status: StreamStatus) => void;
+  onToken: (token: string) => void;
+  onDone: (data: GuidedLearnResponse) => void;
+  onError: (err: Error) => void;
+}): () => void {
+  const controller = new AbortController();
+  const sessionId = params.session_id || getSessionId();
+
+  (async () => {
+    try {
+      const response = await fetch(`${API_BASE}/api/guided-learn/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...params, session_id: sessionId }),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        if (response.status === 429) {
+          throw new Error('You are making requests quickly! Please give me a few seconds.');
+        }
+        throw new Error(`Server returned status ${response.status}. Please check if the backend is running.`);
+      }
+
+      if (!response.body) {
+        throw new Error('Streaming response body not supported by browser.');
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n\n');
+        buffer = lines.pop() || '';
+
+        for (const block of lines) {
+          if (!block.trim()) continue;
+
+          let eventType = '';
+          let eventData = '';
+
+          const blockLines = block.split('\n');
+          for (const line of blockLines) {
+            if (line.startsWith('event: ')) {
+              eventType = line.slice(7).trim();
+            } else if (line.startsWith('data: ')) {
+              eventData = line.slice(6).trim();
+            }
+          }
+
+          if (eventType === 'status') {
+            try {
+              const parsed = JSON.parse(eventData);
+              onStatus(parsed.status as StreamStatus);
+            } catch {
+              // ignore parse errors
+            }
+          } else if (eventType === 'token') {
+            try {
+              const parsed = JSON.parse(eventData);
+              onToken(parsed.token || '');
+            } catch {
+              onToken(eventData);
+            }
+          } else if (eventType === 'done') {
+            try {
+              const parsed = JSON.parse(eventData);
+              onDone(parsed as GuidedLearnResponse);
+            } catch (e) {
+              console.error('Failed to parse done event payload:', e);
+            }
+          }
+        }
+      }
+    } catch (err: any) {
+      if (err.name === 'AbortError') return;
+      onError(err);
+    }
+  })();
+
+  return () => controller.abort();
+}
+
