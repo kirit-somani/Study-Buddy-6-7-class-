@@ -35,7 +35,7 @@ from textproc import analyze
 def load_rag_and_answerer(index_dir, mode, k):
     rag = RAG(index_dir)
     rag.load()
-    ans = ExtractiveAnswerer(rag.chunks, rag.embedder, min_coverage=0.0)  # threshold applied externally
+    ans = ExtractiveAnswerer(rag.chunks, rag.embedder, min_coverage=0.0)
     return rag, ans
 
 
@@ -64,10 +64,9 @@ def sweep(results, steps=200):
     n_ans = len(results) - n_oos
 
     for thr in thresholds:
-        # OOS = declined (score < threshold); answerable = accepted (score >= threshold)
-        tp = sum(1 for r in results if r["is_oos"] and r["coverage"] < thr)   # correctly declined OOS
-        fp = sum(1 for r in results if not r["is_oos"] and r["coverage"] < thr)  # answerable wrongly declined
-        fn = sum(1 for r in results if r["is_oos"] and r["coverage"] >= thr)   # OOS wrongly answered
+        tp = sum(1 for r in results if r["is_oos"] and r["coverage"] < thr)
+        fp = sum(1 for r in results if not r["is_oos"] and r["coverage"] < thr)
+        fn = sum(1 for r in results if r["is_oos"] and r["coverage"] >= thr)
         prec = tp / (tp + fp) if (tp + fp) > 0 else 1.0
         rec  = tp / (tp + fn) if (tp + fn) > 0 else 0.0
         f1   = 2 * prec * rec / (prec + rec) if (prec + rec) > 0 else 0.0
@@ -82,7 +81,7 @@ def find_best(rows, min_ans_recall=0.85):
     """Best F1 among rows where answerable_recall >= min_ans_recall."""
     candidates = [r for r in rows if r["answerable_recall"] >= min_ans_recall]
     if not candidates:
-        candidates = rows  # relax constraint if no valid threshold found
+        candidates = rows
     return max(candidates, key=lambda r: r["f1"])
 
 
@@ -171,7 +170,7 @@ def main():
     best = find_best(rows, a.min_ans_recall)
 
     print(f"\n{'Threshold':>10} {'Precision':>10} {'Recall':>10} {'F1':>10} {'AnsRecall':>10}")
-    for r in rows[::10]:  # print every 10th
+    for r in rows[::10]:
         marker = " <-- BEST" if abs(r["threshold"] - best["threshold"]) < 1e-9 else ""
         print(f"{r['threshold']:10.3f} {r['precision']:10.3f} {r['recall']:10.3f} "
               f"{r['f1']:10.3f} {r['answerable_recall']:10.3f}{marker}")
@@ -189,7 +188,6 @@ def main():
 
     save_config(best["threshold"], a.config)
 
-    # Save full sweep CSV
     os.makedirs("results", exist_ok=True)
     import csv
     with open("results/oos_calibration.csv", "w", newline="") as f:
@@ -197,7 +195,6 @@ def main():
         w.writeheader(); w.writerows(rows)
     print("Saved results/oos_calibration.csv")
 
-    # Per-item failures at best threshold
     thr = best["threshold"]
     wrong = [r for r in results if (r["is_oos"] and r["coverage"] >= thr)
                                  or (not r["is_oos"] and r["coverage"] < thr)]

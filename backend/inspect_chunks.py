@@ -43,19 +43,16 @@ def main():
     n = len(chunks)
     print(f"Total chunks: {n}")
 
-    # --- size stats
     sizes = [len(words(c["text"])) for c in chunks]
     print(f"Words per chunk: min {min(sizes)} | avg {sum(sizes) / n:.0f} | max {max(sizes)}")
     tiny = sum(1 for s in sizes if s < 30)
     print(f"Very short chunks (<30 words): {tiny} ({100 * tiny / n:.1f}%)")
 
-    # --- per chapter
     per = Counter((c["class"], c["chapter"]) for c in chunks)
     print("\nChunks per chapter:")
     for (cls, ch), v in sorted(per.items()):
         print(f"  Class {cls} {ch}: {v}")
 
-    # --- repeated phrases (headers / footers show up in many chunks)
     freq = Counter()
     for c in chunks:
         w = [x.lower() for x in words(c["text"])]
@@ -69,14 +66,12 @@ def main():
     else:
         print("  none found (good)")
 
-    # --- garbled chunks
     bad = sorted(((garble_score(c["text"]), c) for c in chunks), key=lambda x: -x[0])
     bad = [(s, c) for s, c in bad if s > 0.25]
     print(f"\nPossibly garbled chunks: {len(bad)}")
     for s, c in bad[:3]:
         print(f"  [{s:.2f}] Class {c['class']} {c['chapter']} p.{c['page']}: {c['text'][:150]}...")
 
-    # --- random samples
     random.seed(1)
     print("\n" + "=" * 70 + "\nRANDOM SAMPLES (read these yourself!)")
     for c in random.sample(chunks, min(a.samples, n)):

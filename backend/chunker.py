@@ -43,10 +43,6 @@ from rag import (
 from textproc import split_sentences
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
 def _median(vals):
     if not vals:
         return 0.0
@@ -59,7 +55,7 @@ def _extract_blocks(page_obj):
     """Return list of (text, avg_font_size, flags) per text block on the page."""
     blocks = []
     for block in page_obj.get_text("dict")["blocks"]:
-        if block["type"] != 0:   # 0 = text block
+        if block["type"] != 0:
             continue
         lines_text, sizes = [], []
         for line in block["lines"]:
@@ -76,10 +72,6 @@ def _extract_blocks(page_obj):
             })
     return blocks
 
-
-# ---------------------------------------------------------------------------
-# Section-aware PDF loader
-# ---------------------------------------------------------------------------
 
 def load_pdfs_sectioned(root="data", heading_delta=1.5):
     """
@@ -102,7 +94,6 @@ def load_pdfs_sectioned(root="data", heading_delta=1.5):
 
         cleaned_texts = strip_running_lines(raw_texts)
 
-        # Determine the body font size for this chapter (median of all spans)
         all_sizes = [b["avg_size"] for page_blocks in all_blocks for b in page_blocks if b["avg_size"] > 0]
         body_size = _median(all_sizes) if all_sizes else 10.0
         heading_threshold = body_size + heading_delta
@@ -111,7 +102,6 @@ def load_pdfs_sectioned(root="data", heading_delta=1.5):
             text = clean_text(clean_t)
             if len(text.split()) < 20:
                 continue
-            # Annotate each block
             annotated = []
             for b in page_blocks:
                 clean_b = re.sub(r"\s+", " ", fix_invisible(b["text"])).strip()
@@ -131,10 +121,6 @@ def load_pdfs_sectioned(root="data", heading_delta=1.5):
     return repair_corpus(pages)
 
 
-# ---------------------------------------------------------------------------
-# Section-aware chunker
-# ---------------------------------------------------------------------------
-
 def _chunk_sentences_with_overlap(sentences, max_words=120, overlap_sents=1):
     """Same algorithm as rag.chunk_sentences but returns list of sentence lists."""
     chunks, cur, n = [], [], 0
@@ -148,7 +134,6 @@ def _chunk_sentences_with_overlap(sentences, max_words=120, overlap_sents=1):
         n += w
     if cur:
         chunks.append(list(cur))
-    # merge tiny trailing chunk
     if len(chunks) > 1 and sum(len(s.split()) for s in chunks[-1]) < 30:
         chunks[-2].extend(chunks.pop())
     return chunks
@@ -169,7 +154,6 @@ def make_section_chunks(pages, max_words=120, overlap_sents=1):
         id, class, chapter, page (first page), text,
         section_title (str | ""), pages_spanned (list[int])
     """
-    # Group pages by (class, chapter)
     chapters = {}
     for p in pages:
         key = (p["class"], p["chapter"])
@@ -181,8 +165,7 @@ def make_section_chunks(pages, max_words=120, overlap_sents=1):
     chunk_idx = 0
 
     for (cls, chapter), chap_pages in sorted(chapters.items()):
-        # Walk blocks across pages
-        sections = []      # list of {"title": str, "sents": list[str], "pages": list[int]}
+        sections = []
         cur_title = ""
         cur_sents = []
         cur_pages = []
@@ -202,7 +185,6 @@ def make_section_chunks(pages, max_words=120, overlap_sents=1):
         for p in chap_pages:
             blocks = p.get("blocks")
             if not blocks:
-                # Fallback: treat whole page text as body
                 for s in split_sentences(p["text"]):
                     cur_sents.append(s)
                     if p["page"] not in cur_pages:
@@ -224,7 +206,6 @@ def make_section_chunks(pages, max_words=120, overlap_sents=1):
 
         flush()
 
-        # Chunk each section
         for sec in sections:
             sent_groups = _chunk_sentences_with_overlap(sec["sents"], max_words, overlap_sents)
             for sg in sent_groups:
@@ -245,10 +226,6 @@ def make_section_chunks(pages, max_words=120, overlap_sents=1):
 
     return out
 
-
-# ---------------------------------------------------------------------------
-# Build a section-chunked index (mirrors RAG.build)
-# ---------------------------------------------------------------------------
 
 def build_section_index(data_dir="data", index_dir="index_section",
                         embedder_type="lsa", dims=150):
@@ -283,10 +260,6 @@ def build_section_index(data_dir="data", index_dir="index_section",
         json.dump({"embedder": embedder_type, "chunker": "section"}, f)
     print(f"Index saved to '{index_dir}'.")
 
-
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
     import argparse

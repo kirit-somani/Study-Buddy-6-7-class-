@@ -8,7 +8,6 @@ Run:
 
 No LLM, no network calls. Uses pytest.
 """
-# Register custom markers to suppress PytestUnknownMarkWarning
 def pytest_configure(config):
     config.addinivalue_line("markers", "integration: marks tests that require a built index")
 import json
@@ -21,9 +20,6 @@ import types
 import numpy as np
 import pytest
 
-# ---------------------------------------------------------------------------
-# Fixtures
-# ---------------------------------------------------------------------------
 
 SYNTHETIC_PAGES = [
     {"class": "6", "chapter": "ch01", "page": 1,
@@ -48,17 +44,11 @@ SYNTHETIC_CHUNKS = [
 ]
 
 
-# ---------------------------------------------------------------------------
-# Unit tests: textproc
-# ---------------------------------------------------------------------------
-
 class TestTextProc:
     def test_stem_basic(self):
         from textproc import stem
         assert stem("plants") == "plant"
         assert stem("heating") == "heat"
-        # photosynthesis: ends in 's' but also 'is' → the stemmer keeps 'is'
-        # endings; just verify the stem is shorter than the original
         s = stem("photosynthesis")
         assert len(s) <= len("photosynthesis")
 
@@ -82,15 +72,10 @@ class TestTextProc:
 
     def test_stem_consistency(self):
         from textproc import stem
-        # heating and heated should share a stem
         s1 = stem("heating")
         s2 = stem("heated")
         assert s1 == s2
 
-
-# ---------------------------------------------------------------------------
-# Unit tests: BM25
-# ---------------------------------------------------------------------------
 
 class TestBM25:
     def test_scores_nonzero(self):
@@ -113,7 +98,6 @@ class TestBM25:
         from rag import BM25
         docs = [c["text"] for c in SYNTHETIC_CHUNKS]
         bm = BM25(docs)
-        # Empty query should return no results (all scores 0)
         results = bm.search("zzz_not_in_corpus")
         assert results == []
 
@@ -128,21 +112,13 @@ class TestBM25:
             assert mask[idx], f"Masked index {idx} should not appear"
 
 
-# ---------------------------------------------------------------------------
-# Unit tests: LSA embedder
-# ---------------------------------------------------------------------------
-
 class TestLSA:
-    # The tiny SYNTHETIC_CHUNKS corpus has only ~11 terms and 5 docs,
-    # so LSA caps dims at min(dims, N-1, V-1) = 4. Tests use dims=4 or check
-    # the actual shape rather than asserting a fixed value.
 
     def test_fit_transform_shape(self):
         from lsa import LSAEmbedder
         texts = [c["text"] for c in SYNTHETIC_CHUNKS]
         emb = LSAEmbedder(dims=4)
         vecs = emb.fit_transform(texts)
-        # Shape: (N_docs, actual_dims_used)
         assert vecs.shape[0] == len(texts)
         assert vecs.shape[1] >= 2
 
@@ -162,7 +138,6 @@ class TestLSA:
         emb = LSAEmbedder(dims=4)
         vecs = emb.fit_transform(texts)
         q = emb.encode_query("photosynthesis plants food")
-        # Query vector must match the actual projection dimensions
         assert q.shape == (vecs.shape[1],)
 
     def test_save_load(self):
@@ -192,7 +167,6 @@ class TestLSA:
         """
         from lsa import LSAEmbedder
         import numpy as np
-        # Build a more distinct corpus so LSA can discriminate
         bigger_texts = [
             "Heat is a form of energy. Conduction transfers heat through metals. Metals are good conductors of heat.",
             "Heat conduction occurs in solids. A metal rod gets hot at one end due to heat transfer through conduction.",
@@ -205,16 +179,11 @@ class TestLSA:
         vecs = emb.fit_transform(bigger_texts)
         qvec = emb.encode_query("heat conduction metals")
         sims = vecs @ qvec
-        # Heat chunks are indices 0 and 1; photosynthesis are 2 and 3
         heat_score  = max(sims[0], sims[1])
         photo_score = max(sims[2], sims[3])
         assert heat_score >= photo_score, (
             f"Expected heat ({heat_score:.4f}) >= photosynthesis ({photo_score:.4f})")
 
-
-# ---------------------------------------------------------------------------
-# Unit tests: VectorStore
-# ---------------------------------------------------------------------------
 
 class TestVectorStore:
     def test_search_returns_k(self):
@@ -231,18 +200,14 @@ class TestVectorStore:
     def test_search_mask(self):
         from rag import VectorStore
         import numpy as np
-        vecs = np.eye(8, dtype=np.float32)   # orthogonal basis
+        vecs = np.eye(8, dtype=np.float32)
         store = VectorStore(vecs)
         q = vecs[0]
         mask = np.array([False, True, True, True, True, True, True, True])
         results = store.search(q, mask=mask, k=3)
         indices = [i for i, _ in results]
-        assert 0 not in indices   # masked out
+        assert 0 not in indices
 
-
-# ---------------------------------------------------------------------------
-# Unit tests: RRF
-# ---------------------------------------------------------------------------
 
 class TestRRF:
     def test_fusion_ordering(self):
@@ -251,14 +216,8 @@ class TestRRF:
         sparse = [(2, 15.0), (0, 10.0), (3, 8.0)]
         fused = rrf([dense, sparse])
         ids = [i for i, _ in fused]
-        # 0 is top in dense and 2nd in sparse -> should rank high
-        # 2 is 3rd in dense and 1st in sparse -> also high
         assert ids[0] in (0, 2)
 
-
-# ---------------------------------------------------------------------------
-# Unit tests: metrics
-# ---------------------------------------------------------------------------
 
 class TestMetrics:
     def make_retrieved(self, pages):
@@ -318,16 +277,10 @@ class TestMetrics:
         gold = [{"class": "6", "chapter": "ch01", "page": 1},
                 {"class": "6", "chapter": "ch01", "page": 2}]
         s = score_query(ret, gold)
-        # Both gold pages ARE found → recall@3 must be 1.0
         assert s["recall@3"] == 1.0
-        # The duplicate wastes rank 2, so nDCG is below 1.0 but still > 0.8
         assert s["ndcg@3"] > 0.8
         assert s["ndcg@3"] < 1.0
 
-
-# ---------------------------------------------------------------------------
-# Unit tests: extractive answerer
-# ---------------------------------------------------------------------------
 
 class TestExtractiveAnswerer:
     @pytest.fixture
@@ -361,10 +314,6 @@ class TestExtractiveAnswerer:
         assert cov < 0.5
 
 
-# ---------------------------------------------------------------------------
-# Unit tests: reranker
-# ---------------------------------------------------------------------------
-
 class TestReranker:
     @pytest.fixture
     def reranker(self):
@@ -392,10 +341,6 @@ class TestReranker:
         assert len(reranked) == 2
 
 
-# ---------------------------------------------------------------------------
-# Unit tests: grade adaptation
-# ---------------------------------------------------------------------------
-
 class TestGradeAdapt:
     def test_readability_returns_dict(self):
         from grade_adapt import readability
@@ -407,7 +352,6 @@ class TestGradeAdapt:
     def test_readability_simple_text(self):
         from grade_adapt import readability
         r = readability("The cat sat on the mat.")
-        # Very simple text should have low FK grade
         assert r["flesch_kincaid_grade"] < 5.0
 
     def test_adapt_sentences_length(self):
@@ -427,10 +371,6 @@ class TestGradeAdapt:
         adapted = _grade_vocab_swap(s, grade=6)
         assert "living thing" in adapted or "food-making" in adapted
 
-
-# ---------------------------------------------------------------------------
-# Unit tests: query processing
-# ---------------------------------------------------------------------------
 
 class TestQueryProc:
     def test_classify_why(self):
@@ -467,10 +407,6 @@ class TestQueryProc:
         assert "photosynthesis" in resolved.lower() or "elaborate" in resolved.lower()
 
 
-# ---------------------------------------------------------------------------
-# Unit tests: MCQ generator
-# ---------------------------------------------------------------------------
-
 class TestMCQGen:
     @pytest.fixture
     def gen(self):
@@ -503,10 +439,6 @@ class TestMCQGen:
             assert "______" in s["question"]
 
 
-# ---------------------------------------------------------------------------
-# Unit tests: chunker (section-aware)
-# ---------------------------------------------------------------------------
-
 class TestChunker:
     def test_make_section_chunks_basic(self):
         from chunker import make_section_chunks
@@ -537,7 +469,6 @@ class TestChunker:
                  {"text": "This is body text for section B.", "is_heading": False},
              ]},
         ]
-        # Repair corpus step would normally be called; skip for unit test
         for p in pages:
             p.setdefault("text", " ".join(b["text"] for b in p["blocks"]))
         chunks = make_section_chunks(pages)
@@ -546,14 +477,9 @@ class TestChunker:
         assert "Section B" in titles
 
 
-# ---------------------------------------------------------------------------
-# Unit tests: calibrate_oos (sweep logic)
-# ---------------------------------------------------------------------------
-
 class TestCalibrateOOS:
     def test_sweep_finds_best(self):
         from calibrate_oos import sweep, find_best
-        # Synthetic results: OOS items have low coverage, answerable have high
         results = (
             [{"coverage": 0.1, "is_oos": True,  "question": "q"}] * 20 +
             [{"coverage": 0.8, "is_oos": False, "question": "q"}] * 30
@@ -561,14 +487,9 @@ class TestCalibrateOOS:
         rows = sweep(results, steps=50)
         best = find_best(rows, min_ans_recall=0.8)
         assert best["threshold"] > 0.0
-        # With clean separation, precision and recall should both be high
         assert best["precision"] > 0.8
         assert best["recall"] > 0.8
 
-
-# ---------------------------------------------------------------------------
-# Unit tests: grounding checker
-# ---------------------------------------------------------------------------
 
 class TestGrounding:
     @pytest.fixture
@@ -588,12 +509,11 @@ class TestGrounding:
         assert "grounded" in result.notice.lower() or "extractive" in result.notice.lower()
 
     def test_generative_supported_claim(self, checker):
-        # Claim that's well-covered by the synthetic corpus
         answer = "Photosynthesis is the process by which plants prepare food using sunlight."
         hits = [c for c in SYNTHETIC_CHUNKS if "photosynthesis" in c["text"].lower() or
                 "food" in c["text"].lower()]
         result = checker.check(answer, hits if hits else SYNTHETIC_CHUNKS)
-        assert result.grounding_score >= 0.0   # score computed without error
+        assert result.grounding_score >= 0.0
         assert result.is_extractive is False
 
     def test_decline_is_always_grounded(self, checker):
@@ -601,7 +521,6 @@ class TestGrounding:
         assert result.grounding_score == 1.0
 
     def test_grounding_score_out_of_scope(self, checker):
-        # A completely off-topic answer should have lower grounding score
         answer = "The quantum chromodynamics model describes quarks and gluons in subatomic physics."
         result = checker.check(answer, SYNTHETIC_CHUNKS[:2])
         assert isinstance(result.grounding_score, float)
@@ -620,10 +539,6 @@ class TestGrounding:
         assert stats["hallucination_rate"] == 0.0
         assert stats["n_extractive"] == 2
 
-
-# ---------------------------------------------------------------------------
-# Integration tests (require index_lsa to be built)
-# ---------------------------------------------------------------------------
 
 @pytest.mark.integration
 class TestIntegration:
@@ -659,7 +574,7 @@ class TestIntegration:
         from extractive import ExtractiveAnswerer
         ae = ExtractiveAnswerer(rag.chunks, rag.embedder, min_coverage=0.3)
         ans = ae.answer("What is photosynthesis?", hits)
-        assert ans  # not empty
+        assert ans
 
     def test_oos_declined(self, rag):
         hits = rag.retrieve("Who won the cricket world cup?", k=5)

@@ -43,7 +43,6 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
   initialGrade = '6',
   initialChapter,
 }) => {
-  // Wizard state
   const [grade, setGrade] = useState<string>(initialGrade);
   const [chapter, setChapter] = useState<string>(
     initialChapter || chapters.find((c) => c.class === initialGrade)?.chapter || 'ch01'
@@ -53,14 +52,12 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
   const [language, setLanguage] = useState<GuidedLearnLanguage>('english');
   const [topic, setTopic] = useState<string>('');
 
-  // Generation state
   const [streamStatus, setStreamStatus] = useState<StreamStatus>('idle');
   const [streamedContent, setStreamedContent] = useState<string>('');
   const [lessonResult, setLessonResult] = useState<GuidedLearnResponse | null>(null);
   const [isSimplifying, setIsSimplifying] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Sync chapter when grade changes
   const filteredChapters = chapters.filter((c) => c.class === grade);
 
   const handleSelectGrade = (newGrade: string) => {
@@ -76,7 +73,6 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
   );
 
   const handleStartLearning = () => {
-    // If student selected Practice or Test activity directly:
     if (activity === 'practice') {
       onNavigateToPractice(grade, chapter);
       return;
@@ -309,7 +305,6 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
-      {/* Header Banner */}
       <div className="text-center mb-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-xs font-semibold mb-3">
           <Sparkles className="w-3.5 h-3.5 text-brand-600" />
@@ -323,7 +318,6 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
         </p>
       </div>
 
-      {/* Error alert */}
       {error && (
         <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start justify-between">
           <span>{error}</span>
@@ -336,10 +330,8 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
         </div>
       )}
 
-      {/* Main Container */}
       {!lessonResult && streamStatus === 'idle' ? (
         <div className="space-y-8 bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-sm">
-          {/* Step 1: Class Selection */}
           <div>
             <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3 flex items-center gap-2">
               <span className="w-6 h-6 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-xs">
@@ -394,7 +386,6 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
             </div>
           </div>
 
-          {/* Step 2: Chapter Selection */}
           <div>
             <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3 flex items-center gap-2">
               <span className="w-6 h-6 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-xs">
@@ -415,7 +406,6 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
             </select>
           </div>
 
-          {/* Step 3: Activity Cards */}
           <div>
             <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3 flex items-center gap-2">
               <span className="w-6 h-6 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-xs">
@@ -465,14 +455,12 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
             </div>
           </div>
 
-          {/* Step 4: Optional Preferences */}
           <div className="p-5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-4">
             <h2 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
               <Sliders className="w-4 h-4 text-slate-500" />
               <span>{STRINGS.learn.step4.title}</span>
             </h2>
 
-            {/* Optional Topic text input */}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 {STRINGS.learn.step4.topicLabel}
@@ -486,7 +474,6 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
               />
             </div>
 
-            {/* Style and Language in grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -537,7 +524,6 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
             </div>
           </div>
 
-          {/* Action Button */}
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="text-xs text-slate-500">
               Selected:{' '}
@@ -557,9 +543,7 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
           </div>
         </div>
       ) : (
-        /* Lesson View or Streaming State */
         <div className="space-y-6">
-          {/* Progress state indicator */}
           {streamStatus !== 'idle' && (
             <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs font-medium flex items-center justify-between animate-pulse">
               <div className="flex items-center gap-2">
@@ -576,9 +560,7 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
             </div>
           )}
 
-          {/* The Structured Lesson Card */}
           <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
-            {/* Lesson Card Header */}
             <div className="p-6 sm:p-8 bg-gradient-to-r from-slate-50 via-brand-50/30 to-indigo-50/20 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 mb-2">
@@ -610,7 +592,6 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
               </button>
             </div>
 
-            {/* Lesson Body */}
             <div className="p-6 sm:p-8 text-slate-800 leading-relaxed text-sm sm:text-base">
               {streamedContent ? (
                 <div>
@@ -627,7 +608,6 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
               )}
             </div>
 
-            {/* Citations Accordion */}
             {lessonResult && lessonResult.sources && lessonResult.sources.length > 0 && (
               <div className="px-6 sm:px-8 pb-6 border-t border-slate-100 pt-4">
                 <CitationsAccordion sources={lessonResult.sources} />
@@ -635,7 +615,6 @@ export const HelpMeLearnView: React.FC<HelpMeLearnViewProps> = ({
             )}
           </div>
 
-          {/* Follow-up Suggested Actions Bar */}
           {lessonResult && (
             <div className="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">

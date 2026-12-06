@@ -51,12 +51,10 @@ export const saveHistoryItem = (
       timestamp: item.timestamp || Date.now(),
     };
 
-    // Filter out duplicate if id exists
     const filtered = current.filter((h) => h.id !== newItem.id);
     const updated = [newItem, ...filtered].slice(0, MAX_HISTORY_ITEMS);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
     
-    // Dispatch custom event for real-time reactivity across components
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('curiosity_history_updated'));
     }

@@ -24,10 +24,6 @@ from textproc import analyze, split_sentences, stem, tokenize, STOPWORDS
 from extractive import is_answer_like
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
 def _sentence_key_term(sentence: str, idf: dict, top_n: int = 3) -> list:
     """
     Return the top-N most informative (high-IDF) content words from the sentence.
@@ -56,10 +52,6 @@ def _distractor_difficulty(ans_vec: np.ndarray, dist_vec: np.ndarray) -> float:
     return float(np.dot(ans_vec, dist_vec) / (n1 * n2))
 
 
-# ---------------------------------------------------------------------------
-# MCQ Generator
-# ---------------------------------------------------------------------------
-
 class MCQGenerator:
     """
     Parameters
@@ -74,7 +66,6 @@ class MCQGenerator:
         self.embedder = embedder
         self.rng      = random.Random(rng_seed)
 
-        # Build IDF from corpus
         df = Counter()
         for c in chunks:
             df.update(set(analyze(c["text"])))
@@ -82,12 +73,10 @@ class MCQGenerator:
         self.idf = {t: math.log((N + 1) / (v + 1)) + 1.0 for t, v in df.items()}
         self.unseen_idf = math.log(N + 1) + 1.0
 
-        # Index chunks by (class, chapter)
         self._by_chapter = defaultdict(list)
         for c in chunks:
             self._by_chapter[(c["class"], c["chapter"])].append(c)
 
-        # Vocabulary per chapter for distractor pool
         self._chapter_vocab = {}
 
     def _get_chapter_vocab(self, cls, chapter):
@@ -99,9 +88,6 @@ class MCQGenerator:
             self._chapter_vocab[key] = terms
         return self._chapter_vocab[key]
 
-    # ------------------------------------------------------------------
-    # Cloze deletion
-    # ------------------------------------------------------------------
 
     def _make_cloze(self, sentence: str, key_term: str) -> tuple:
         """
@@ -109,13 +95,9 @@ class MCQGenerator:
         is replaced with '______'.
         """
         surface = _surface_form(key_term, sentence)
-        # Replace first occurrence, case-insensitive
         cloze = re.sub(re.escape(surface), "______", sentence, count=1, flags=re.I)
         return cloze, surface
 
-    # ------------------------------------------------------------------
-    # Distractor selection
-    # ------------------------------------------------------------------
 
     def _pick_distractors(self, answer_term: str, cls: str, chapter: str,
                           n: int = 3, min_sim: float = 0.1, max_sim: float = 0.85):
@@ -130,18 +112,16 @@ class MCQGenerator:
           - Otherwise: pick high-IDF terms that are not the answer.
         """
         vocab = self._get_chapter_vocab(cls, chapter)
-        # Pool: high-IDF terms in this chapter, not the answer
         pool = sorted(
             [(t, self.idf.get(t, 0)) for t in vocab
              if t != answer_term and t != stem(answer_term) and len(t) > 3],
             key=lambda x: -x[1]
-        )[:60]  # top-60 to score
+        )[:60]
 
         if not pool:
             return []
 
         if self.embedder is not None:
-            # Encode answer + pool terms to find semantically close distractors
             try:
                 ans_vec  = self.embedder.encode_query(answer_term)
                 pool_texts = [t for t, _ in pool]
@@ -158,14 +138,10 @@ class MCQGenerator:
             except Exception:
                 pass
 
-        # Fallback: pick by IDF rank, skip if same stem as answer
         ans_stem = stem(answer_term)
         distractors = [t for t, _ in pool if stem(t) != ans_stem][:n]
         return distractors
 
-    # ------------------------------------------------------------------
-    # Generate MCQs
-    # ------------------------------------------------------------------
 
     def generate_mcqs(self, grade: str, chapter: str = None, n: int = 10,
                       n_choices: int = 4) -> list:
@@ -176,7 +152,6 @@ class MCQGenerator:
           question, choices (list of str), answer_index (int),
           answer (str), source (chunk id), type="mcq"
         """
-        # Select candidate chunks
         if chapter:
             pool = self._by_chapter.get((grade, chapter), [])
         else:
@@ -193,7 +168,7 @@ class MCQGenerator:
                     continue
                 key_terms = _sentence_key_term(sent, self.idf, top_n=2)
                 for key_term, idf_val in key_terms:
-                    if idf_val < 2.0:   # too common
+                    if idf_val < 2.0:
                         continue
                     candidates.append((chunk, sent, key_term, idf_val))
 
@@ -236,9 +211,6 @@ class MCQGenerator:
 
         return mcqs
 
-    # ------------------------------------------------------------------
-    # Generate short-answer questions (fill-in-the-blank without choices)
-    # ------------------------------------------------------------------
 
     def generate_short_answer(self, grade: str, chapter: str = None, n: int = 5) -> list:
         """
@@ -286,9 +258,6 @@ class MCQGenerator:
         return results
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 if __name__ == "__main__":
     import argparse, json as _json
     from rag import RAG

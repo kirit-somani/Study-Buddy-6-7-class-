@@ -27,11 +27,7 @@ from collections import Counter, defaultdict
 from textproc import analyze, split_sentences, tokenize
 
 
-# ---------------------------------------------------------------------------
-# Synonym table (science domain, curated by hand)
-# ---------------------------------------------------------------------------
 SYNONYMS = {
-    # Physics / chemistry
     "heat":        ["thermal energy", "warmth", "temperature"],
     "light":       ["radiation", "luminous", "illumination"],
     "sound":       ["noise", "vibration", "acoustic"],
@@ -47,7 +43,6 @@ SYNONYMS = {
     "solid":       ["rigid", "hard"],
     "liquid":      ["fluid", "water"],
     "gas":         ["vapour", "steam", "air"],
-    # Biology
     "plant":       ["vegetation", "flora", "tree", "shrub"],
     "animal":      ["creature", "organism", "fauna"],
     "food":        ["nutrition", "diet", "nutrient"],
@@ -61,7 +56,6 @@ SYNONYMS = {
     "respiration": ["breathing", "gas exchange"],
     "disease":     ["illness", "infection", "disorder"],
     "microorganism": ["microbe", "bacteria", "virus", "fungi"],
-    # Earth science
     "soil":        ["earth", "ground", "land"],
     "water":       ["rain", "river", "ocean", "sea"],
     "rock":        ["stone", "mineral"],
@@ -69,18 +63,12 @@ SYNONYMS = {
     "rain":        ["precipitation", "rainfall", "shower"],
 }
 
-# Flat reverse: synonym -> canonical
 _SYN_REV = {}
 for canon, syns in SYNONYMS.items():
     for s in syns:
         _SYN_REV[s.lower()] = canon
 
 
-# ---------------------------------------------------------------------------
-# Query classifier
-# ---------------------------------------------------------------------------
-
-# Patterns for rule-based classification
 _WHY_HOW = re.compile(
     r"^(why|how|explain|what causes?|what makes?|reason for|cause of|mechanism|due to)", re.I)
 _COMPARISON = re.compile(
@@ -98,20 +86,19 @@ def _rule_classify(q: str) -> str:
         return "comparison"
     if _WHY_HOW.match(q):
         return "why_how"
-    # Multi-concept: two question marks or a long question with "and"
     if q.count("?") > 1 or (len(q.split()) > 18 and _MULTI.search(q)):
         return "multi_concept"
     if _DIRECT.match(q):
         return "direct"
-    return "direct"   # conservative default
+    return "direct"
 
 
 class NaiveBayesClassifier:
     """Tiny multinomial NB trained from benchmark data."""
 
     def __init__(self):
-        self.log_prior = {}     # class -> log P(c)
-        self.log_like  = {}     # class -> {token: log P(w|c)}
+        self.log_prior = {}
+        self.log_like  = {}
         self.classes   = []
 
     def fit(self, texts, labels):
@@ -137,7 +124,6 @@ class NaiveBayesClassifier:
         return max(scores, key=scores.get)
 
     def save(self, path):
-        # Convert defaultdicts to regular dicts for JSON
         data = {
             "log_prior": self.log_prior,
             "log_like": {c: dict(self.log_like[c]) for c in self.classes},
@@ -191,18 +177,13 @@ def classify_query(q: str, nb: NaiveBayesClassifier = None) -> str:
     rule_result = _rule_classify(q)
     if nb is not None:
         nb_result = nb.predict(q)
-        # Combine: rules win on strong signals (comparison, multi_concept, why_how)
         if rule_result in ("comparison", "multi_concept"):
             return rule_result
         if rule_result == "why_how":
             return "why_how"
-        return nb_result    # NB wins for ambiguous direct vs others
+        return nb_result
     return rule_result
 
-
-# ---------------------------------------------------------------------------
-# Query expander
-# ---------------------------------------------------------------------------
 
 def expand_query(q: str, corpus_vocab: set = None) -> list:
     """
@@ -215,7 +196,6 @@ def expand_query(q: str, corpus_vocab: set = None) -> list:
     """
     expansions = [q]
 
-    # 1. Synonym substitution
     q_lower = q.lower()
     syn_q = q_lower
     changed = False
@@ -226,15 +206,13 @@ def expand_query(q: str, corpus_vocab: set = None) -> list:
     if changed and syn_q != q_lower:
         expansions.append(syn_q)
 
-    # Also expand canonical forms to their synonyms
     for canon, syns in SYNONYMS.items():
         if canon in q_lower:
-            for syn in syns[:2]:  # limit to 2 synonyms per term
+            for syn in syns[:2]:
                 alt = q_lower.replace(canon, syn)
                 if alt not in expansions:
                     expansions.append(alt)
 
-    # 2. Question reformulation
     reformulations = []
     m = re.match(r"^What (?:is|are) (.+?)\??$", q, re.I)
     if m:
@@ -251,16 +229,14 @@ def expand_query(q: str, corpus_vocab: set = None) -> list:
         reformulations.append(f"Explain the process of {m.group(1).strip()}.")
         reformulations.append(f"Describe how {m.group(1).strip()} works.")
 
-    # Filter reformulations to those whose terms appear in the corpus vocab
     if corpus_vocab:
         for r in reformulations:
             terms = set(analyze(r))
-            if terms & corpus_vocab:  # at least one term in corpus
+            if terms & corpus_vocab:
                 expansions.append(r)
     else:
         expansions.extend(reformulations)
 
-    # Deduplicate while preserving order
     seen, out = set(), []
     for e in expansions:
         key = e.lower().strip()
@@ -269,10 +245,6 @@ def expand_query(q: str, corpus_vocab: set = None) -> list:
             out.append(e)
     return out
 
-
-# ---------------------------------------------------------------------------
-# Follow-up question handling
-# ---------------------------------------------------------------------------
 
 _FOLLOW_UP = re.compile(
     r"^(can you (?:tell me )?more|elaborate|explain (?:more|further|that|this)|"
@@ -303,7 +275,6 @@ def resolve_follow_up(q: str, history: list) -> str:
     if not history:
         return q
     last_q, last_a = history[-1]
-    # Check if q already quotes something
     quoted = re.findall(r'"([^"]+)"|\'([^\']+)\'', q)
     if quoted:
         inner = " ".join([g[0] or g[1] for g in quoted if g[0] or g[1]])
@@ -312,17 +283,12 @@ def resolve_follow_up(q: str, history: list) -> str:
             inner_clean = re.sub(r"\s+", " ", inner_clean).strip()
             return f"{inner_clean} example"
 
-    # Extract the subject phrase from the last question
     m = re.search(r"(?:what (?:is|are)|why|how|explain|define)\s+(.+?)(?:\?|$)", last_q, re.I)
     if m:
         subject = m.group(1).strip()
         return f"{subject} {q}"
     return f"{last_q[:60]} {q}"
 
-
-# ---------------------------------------------------------------------------
-# Integrated QueryProcessor
-# ---------------------------------------------------------------------------
 
 class QueryProcessor:
     """
@@ -340,7 +306,6 @@ class QueryProcessor:
         self.corpus_vocab = set(
             t for c in chunks for t in analyze(c["text"])
         )
-        # Load or train NB classifier
         self.nb = None
         if os.path.exists(_NB_MODEL_PATH):
             try:
@@ -351,13 +316,12 @@ class QueryProcessor:
         if self.nb is None and os.path.exists(bench_path):
             self.nb = train_classifier_from_benchmark(bench_path)
 
-        self._history = []   # list of (question, answer)
+        self._history = []
 
     def process(self, q: str) -> tuple:
         """
         Returns (q_type, expanded_queries) where expanded_queries[0] is the best query to use.
         """
-        # Handle follow-ups
         if is_follow_up(q) and self._history:
             q = resolve_follow_up(q, self._history)
 
@@ -375,9 +339,6 @@ class QueryProcessor:
         self._history.clear()
 
 
-# ---------------------------------------------------------------------------
-# CLI for quick testing
-# ---------------------------------------------------------------------------
 if __name__ == "__main__":
     import sys
     q = " ".join(sys.argv[1:]) or "Why do plants need sunlight?"

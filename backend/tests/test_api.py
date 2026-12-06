@@ -32,7 +32,6 @@ def test_chapters_endpoint(client):
     assert "chapter" in data[0]
     assert "name" in data[0]
 
-    # Test filtering by grade
     res_g6 = client.get("/api/chapters?grade=6")
     assert res_g6.status_code == 200
     assert all(item["class"] == "6" for item in res_g6.json())
@@ -68,12 +67,10 @@ def test_ask_stream_endpoint(client):
 
 
 def test_explain_simpler_endpoint(client):
-    # First ask a question
     ask_res = client.post("/api/ask", json={"question": "What is heat?"})
     assert ask_res.status_code == 200
     sid = ask_res.json()["session_id"]
 
-    # Now ask to explain simpler using that session
     res = client.post("/api/explain-simpler", json={"session_id": sid})
     assert res.status_code == 200
     data = res.json()
@@ -97,7 +94,6 @@ def test_practice_endpoint(client):
 
 
 def test_quiz_flow(client):
-    # Start test
     start_req = {"grade": "7", "chapter": "ch03", "n": 3}
     start_res = client.post("/api/test/start", json=start_req)
     assert start_res.status_code == 200
@@ -106,7 +102,6 @@ def test_quiz_flow(client):
     questions = data["questions"]
     assert len(questions) > 0
 
-    # Submit test
     answers = {str(q["id"]): "A" for q in questions}
     submit_res = client.post("/api/test/submit", json={"test_id": test_id, "answers": answers})
     assert submit_res.status_code == 200

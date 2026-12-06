@@ -76,7 +76,6 @@ export const TeacherView: React.FC<TeacherViewProps> = ({ chapters }) => {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
-      {/* Header */}
       <div className="bg-gradient-to-r from-blue-500/10 via-brand-500/10 to-indigo-500/10 border border-blue-200/60 rounded-3xl p-6 mb-6">
         <div className="flex items-center gap-3 mb-2">
           <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20">
@@ -88,7 +87,6 @@ export const TeacherView: React.FC<TeacherViewProps> = ({ chapters }) => {
           </div>
         </div>
 
-        {/* Controls */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-4 pt-4 border-t border-blue-200/40 text-xs">
           <div>
             <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
@@ -197,14 +195,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({ chapters }) => {
         </div>
       </div>
 
-      {/* Error alert */}
       {error && (
         <div className="p-4 mb-6 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs">
           {error}
         </div>
       )}
 
-      {/* Generated Worksheet View */}
       {worksheetItems.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
@@ -264,7 +260,6 @@ export const TeacherView: React.FC<TeacherViewProps> = ({ chapters }) => {
         </div>
       )}
 
-      {/* Empty State */}
       {!isLoading && worksheetItems.length === 0 && !error && (
         <div className="text-center py-12 bg-white border border-slate-200/80 rounded-3xl p-8">
           <School className="w-10 h-10 text-slate-300 mx-auto mb-3" />

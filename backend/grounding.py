@@ -35,33 +35,25 @@ from typing import List, Optional
 from textproc import analyze, split_sentences
 
 
-# ---------------------------------------------------------------------------
-# Data structures
-# ---------------------------------------------------------------------------
-
 @dataclass
 class ClaimVerdict:
     claim: str
     coverage: float
     supported: bool
-    best_evidence: Optional[str] = None   # chunk text fragment most similar to claim
+    best_evidence: Optional[str] = None
 
 
 @dataclass
 class GroundingResult:
-    is_extractive: bool               # True = extractive; grounding guaranteed
-    grounding_score: float            # 0.0–1.0: fraction of supported claims
+    is_extractive: bool
+    grounding_score: float
     verdicts: List[ClaimVerdict] = field(default_factory=list)
     unsupported_count: int = 0
     supported_count: int = 0
-    notice: str = ""                  # human-readable transparency statement
+    notice: str = ""
 
 
-# ---------------------------------------------------------------------------
-# Grounding Checker
-# ---------------------------------------------------------------------------
-
-CLAIM_THRESHOLD = 0.25    # minimum coverage to consider a claim "supported"
+CLAIM_THRESHOLD = 0.25
 
 
 class GroundingChecker:
@@ -75,7 +67,6 @@ class GroundingChecker:
 
     def __init__(self, chunks, claim_threshold: float = CLAIM_THRESHOLD):
         self.claim_threshold = claim_threshold
-        # Build corpus IDF
         df = Counter()
         for c in chunks:
             df.update(set(analyze(c["text"])))
@@ -89,7 +80,7 @@ class GroundingChecker:
     def _coverage(self, claim_terms: set, context_terms: set) -> float:
         """IDF-weighted fraction of claim terms found in the context."""
         if not claim_terms:
-            return 1.0   # vacuously supported
+            return 1.0
         total_w = sum(self._w(t) for t in claim_terms)
         if total_w == 0:
             return 1.0
@@ -128,13 +119,11 @@ class GroundingChecker:
         if not answer or "could not find" in answer.lower():
             return GroundingResult(
                 is_extractive=False,
-                grounding_score=1.0,  # a decline is always honest
+                grounding_score=1.0,
                 notice="ℹ️ The system declined to answer — no grounding verification needed.",
             )
 
-        # Extractive answers: grounding is guaranteed by construction
         if self._is_extractive(answer):
-            # Count how many bullet citations exist as a sanity check
             citations = re.findall(r"\[Class \d+ \| ch\d+ \| p\.\d+\]", answer)
             n = len(citations)
             return GroundingResult(
@@ -147,12 +136,10 @@ class GroundingChecker:
                 ),
             )
 
-        # Generative answer: check each claim against context
         context_terms = set()
         for h in hits:
             context_terms.update(analyze(h["text"]))
 
-        # Split answer into atomic claims (sentences), skip meta-lines
         raw_claims = split_sentences(re.sub(r"\[.*?\]", "", answer))
         claims = [c.strip() for c in raw_claims
                   if len(c.split()) >= 4 and not c.startswith("Note:") and not c.startswith("Source:")]
@@ -222,10 +209,6 @@ class GroundingChecker:
         return self.check(answer, hits).grounding_score
 
 
-# ---------------------------------------------------------------------------
-# Hallucination rate metric for evaluation
-# ---------------------------------------------------------------------------
-
 def hallucination_rate(answers_and_hits: list, checker: GroundingChecker) -> dict:
     """
     Compute aggregate grounding statistics over a list of (answer, hits) pairs.
@@ -261,9 +244,6 @@ def hallucination_rate(answers_and_hits: list, checker: GroundingChecker) -> dic
     }
 
 
-# ---------------------------------------------------------------------------
-# CLI – grounding report for a single question
-# ---------------------------------------------------------------------------
 if __name__ == "__main__":
     import argparse
     from rag import RAG

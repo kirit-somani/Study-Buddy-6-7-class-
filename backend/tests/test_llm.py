@@ -23,11 +23,9 @@ class TestLLMModule:
         assert llm.get_groq_model() == "qwen/qwen3.8-27b"
 
     def test_normalize_messages(self):
-        # Plain string becomes user message
         msgs = llm._normalize_messages("What is heat?")
         assert msgs == [{"role": "user", "content": "What is heat?"}]
 
-        # List of messages stays untouched
         orig = [{"role": "system", "content": "Act as a tutor"}]
         assert llm._normalize_messages(orig) == orig
 

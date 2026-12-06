@@ -11,7 +11,6 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, isBacke
   return (
     <header className="bg-white/80 backdrop-blur-md sticky top-0 z-30 border-b border-slate-200 shadow-sm transition-all">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
-        {/* Logo and title */}
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-500 text-white flex items-center justify-center shadow-md shadow-brand-500/25">
             <Sparkles className="w-5 h-5 animate-pulse" />
@@ -31,7 +30,6 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, isBacke
           </div>
         </div>
 
-        {/* Navigation Tabs */}
         <nav className="flex items-center gap-1.5 bg-slate-100/90 p-1 rounded-2xl border border-slate-200 text-xs font-semibold">
           <button
             onClick={() => setActiveTab('learn')}
@@ -106,7 +104,6 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, isBacke
           </button>
         </nav>
 
-        {/* Backend health status indicator */}
         <div className="hidden md:flex items-center gap-2">
           {isBackendHealthy === null ? (
             <span className="flex items-center gap-1.5 text-[11px] text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full">

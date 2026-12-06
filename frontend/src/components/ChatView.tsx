@@ -68,7 +68,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
     setErrorMessage(null);
     setInput('');
 
-    // Add user message
     const userMsg: ChatMessage = {
       id: `u_${Date.now()}`,
       role: 'user',
@@ -76,7 +75,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
       timestamp: Date.now(),
     };
 
-    // Placeholder bot message
     const botMsgId = `a_${Date.now()}`;
     const botPlaceholder: ChatMessage = {
       id: botMsgId,
@@ -124,7 +122,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
         );
         setStreamStatus('idle');
 
-        // Automatically save Q&A to history
         if (finalAnswer && !data.limitation_message) {
           const matchedCh = chapters.find(
             (c) => c.class === selectedGrade && c.chapter === selectedChapter
@@ -210,7 +207,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
   return (
     <div className="flex flex-col h-[calc(100vh-4.5rem)] max-w-5xl mx-auto px-3 sm:px-6">
-      {/* Scope Controls Bar */}
       <div className="py-2.5 mb-2 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2">
           <span className="font-bold text-slate-500 uppercase tracking-wide text-[10px]">
@@ -244,7 +240,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </div>
         </div>
 
-        {/* Chapter dropdown */}
         <div className="flex items-center gap-2">
           <span className="font-bold text-slate-500 uppercase tracking-wide text-[10px]">
             Chapter:
@@ -263,7 +258,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </select>
         </div>
 
-        {/* Clear chat */}
         <button
           onClick={() => {
             setMessages([
@@ -284,7 +278,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
         </button>
       </div>
 
-      {/* Guided Learning Banner */}
       {onNavigateToLearn && (
         <div className="mb-2 p-3 rounded-2xl bg-gradient-to-r from-brand-50 to-indigo-50 border border-brand-200/80 flex items-center justify-between gap-3 text-xs shadow-2xs">
           <div className="flex items-center gap-2 text-brand-900 font-medium">
@@ -302,7 +295,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
       )}
 
 
-      {/* Error Notice */}
       {errorMessage && (
         <div className="mb-2 p-2.5 bg-rose-50 border border-rose-200 rounded-2xl flex items-center justify-between text-xs text-rose-800">
           <div className="flex items-center gap-2">
@@ -318,7 +310,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
         </div>
       )}
 
-      {/* Messages Scroll Area */}
       <div className="flex-1 overflow-y-auto pr-1 space-y-4 py-2">
         {messages.map((msg) => (
           <div
@@ -327,7 +318,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
               msg.role === 'user' ? 'items-end' : 'items-start'
             }`}
           >
-            {/* Bubble */}
             <div
               className={`max-w-[88%] sm:max-w-[80%] rounded-3xl p-4 sm:p-5 shadow-xs leading-relaxed text-[13.5px] sm:text-[14px] ${
                 msg.role === 'user'
@@ -335,7 +325,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   : 'bg-white border border-slate-200/80 text-slate-800 rounded-tl-xs shadow-slate-200/40'
               }`}
             >
-              {/* Grounding Badge */}
               {msg.role === 'assistant' && msg.grounded && (
                 <div className="flex items-center gap-1.5 mb-2 text-emerald-700 bg-emerald-50 border border-emerald-200/70 w-fit px-2.5 py-0.5 rounded-full text-[11px] font-bold">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
@@ -343,7 +332,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 </div>
               )}
 
-              {/* Limitation Message Warning */}
               {msg.role === 'assistant' && msg.limitation_message && (
                 <div className="mb-3 p-3 bg-amber-50 border border-amber-200/80 rounded-2xl text-amber-900 text-xs flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -354,7 +342,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 </div>
               )}
 
-              {/* Message text formatted with markdown rendering */}
               {(!msg.limitation_message || msg.content !== msg.limitation_message) && (
                 <div>
                   {msg.role === 'user' ? (
@@ -370,12 +357,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 </div>
               )}
 
-              {/* Citations Accordion */}
               {msg.sources && msg.sources.length > 0 && (
                 <CitationsAccordion sources={msg.sources} />
               )}
 
-              {/* Per-Answer Action Buttons */}
               {msg.role === 'assistant' && !msg.isStreaming && msg.content && !msg.limitation_message && (
                 <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-1.5 text-xs">
                   <button
@@ -412,7 +397,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </div>
         ))}
 
-        {/* Live Status Indicator Bubble */}
         {streamStatus !== 'idle' && (
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 bg-white border border-slate-200/80 px-3.5 py-2 rounded-2xl w-fit shadow-xs animate-pulse">
             <Sparkles className="w-3.5 h-3.5 text-brand-600 animate-spin" />
@@ -427,7 +411,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Suggested Quick Prompt Chips */}
       <div className="py-1.5 overflow-x-auto flex items-center gap-1.5 no-scrollbar">
         <span className="text-[11px] font-bold text-slate-400 uppercase shrink-0">
           {STRINGS.chat.actions.tryAsking}
@@ -444,7 +427,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
         ))}
       </div>
 
-      {/* Input Bar */}
       <div className="py-2.5 pb-4">
         <div className="relative flex items-end bg-white border border-slate-200 focus-within:border-brand-500 focus-within:ring-3 focus-within:ring-brand-500/15 rounded-3xl p-1.5 shadow-sm transition-all">
           <textarea

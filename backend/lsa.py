@@ -28,10 +28,10 @@ def randomized_svd(X, k, n_iter=4, oversample=10, seed=0):
     rng = np.random.default_rng(seed)
     omega = rng.standard_normal((X.shape[1], k + oversample)).astype(X.dtype)
     Q = X @ omega
-    for _ in range(n_iter):                       # power iterations sharpen the spectrum
+    for _ in range(n_iter):
         Q, _ = np.linalg.qr(X @ (X.T @ Q))
-    Q, _ = np.linalg.qr(Q)                         # orthonormal basis of the range of X
-    B = Q.T @ X                                    # small (k+p x V) matrix
+    Q, _ = np.linalg.qr(Q)
+    B = Q.T @ X
     Ub, S, Vt = np.linalg.svd(B, full_matrices=False)
     return (Q @ Ub)[:, :k], S[:k], Vt[:k]
 
@@ -45,18 +45,17 @@ def _normalize_rows(M):
 class LSAEmbedder:
     def __init__(self, dims=150, min_df=2, max_features=20000):
         self.dims, self.min_df, self.max_features = dims, min_df, max_features
-        self.vocab = {}     # term -> column index
-        self.idf = None     # (V,)
-        self.proj = None    # (V, k)  = V matrix of the SVD
+        self.vocab = {}
+        self.idf = None
+        self.proj = None
 
-    # ---------- fitting ----------
     def fit_transform(self, texts):
         docs = [analyze(t) for t in texts]
         df = Counter()
         for d in docs:
             df.update(set(d))
         terms = [t for t, c in df.most_common() if c >= self.min_df][: self.max_features]
-        if len(terms) < 5:                         # tiny corpus: keep everything
+        if len(terms) < 5:
             terms = [t for t, _ in df.most_common()]
         self.vocab = {t: i for i, t in enumerate(sorted(terms))}
         N, V = len(docs), len(self.vocab)
@@ -74,12 +73,11 @@ class LSAEmbedder:
 
         k = max(2, min(self.dims, N - 1, V - 1))
         _, S, Vt = randomized_svd(X, k)
-        self.proj = Vt.T.astype(np.float32)        # (V, k)
+        self.proj = Vt.T.astype(np.float32)
         self.explained = float((S ** 2).sum() / (X ** 2).sum())
         print(f"LSA: {N} chunks, {V} terms -> {k} dims ({100 * self.explained:.0f}% of variance kept)")
         return _normalize_rows(X @ self.proj)
 
-    # ---------- encoding ----------
     def _tfidf_project(self, text):
         out = np.zeros(self.proj.shape[1], dtype=np.float32)
         counts = Counter(t for t in analyze(text) if t in self.vocab)
@@ -87,7 +85,7 @@ class LSAEmbedder:
             return out
         w = np.array([(1.0 + math.log(c)) * self.idf[self.vocab[t]] for t, c in counts.items()], dtype=np.float32)
         idx = [self.vocab[t] for t in counts]
-        w /= np.linalg.norm(w)                     # same L2 normalization as the document rows
+        w /= np.linalg.norm(w)
         return w @ self.proj[idx]
 
     def encode_docs(self, texts):
@@ -98,7 +96,6 @@ class LSAEmbedder:
         n = np.linalg.norm(v)
         return v / n if n else v
 
-    # ---------- persistence ----------
     def save(self, path):
         np.savez_compressed(path, proj=self.proj, idf=self.idf,
                             terms=np.array(sorted(self.vocab, key=self.vocab.get)))

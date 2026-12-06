@@ -71,7 +71,6 @@ def strip_running_lines(raw_pages):
     return out
 
 
-# ligature glyphs that split across a space: "scientifi c" -> "scientific"
 LIG_RE = re.compile(r"\b([A-Za-z]{2,}?(?:ffi|ffl|fi|fl|ff))\s+([a-z]+)\b")
 KEEP_LIG = {"off", "staff", "stiff", "cliff", "bluff", "buff", "stuff", "tariff", "puff", "sniff",
             "scoff", "cuff", "fluff", "layoff", "runoff", "takeoff", "sheriff", "wifi", "sufi", "hifi"}
@@ -359,7 +358,6 @@ class RAG:
         if llm == "extractive":
             return self._extractive.answer(question, hits), hits
 
-        # Abstain if question terms have low coverage in retrieved chunks
         cov = self._extractive.coverage(question, hits)
         if cov < min_coverage:
             return (f"I could not find a good answer to this in the Class 6-7 science textbook "
@@ -369,9 +367,6 @@ class RAG:
         return call_llm(prompt, backend=llm), hits
 
 
-# ----------------------------------------------------------------------------
-# LLM backend (swapped to Groq API via llm.py)
-# ----------------------------------------------------------------------------
 def call_llm(prompt, backend="groq"):
     if backend == "groq":
         from llm import generate

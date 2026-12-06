@@ -63,7 +63,6 @@ export const TestView: React.FC<TestViewProps> = ({
       const res = await submitTest({ test_id: testId, answers: userAnswers });
       setResult(res);
 
-      // Save quiz result to student history
       const chObj = chapters.find((c) => c.class === grade && c.chapter === chapter);
       saveHistoryItem({
         type: 'quiz',
@@ -110,7 +109,6 @@ export const TestView: React.FC<TestViewProps> = ({
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
-      {/* Quiz Config Header (visible when not in an active test) */}
       {!testId && (
         <div className="bg-gradient-to-r from-purple-500/10 via-brand-500/10 to-indigo-500/10 border border-purple-200/60 rounded-3xl p-6 mb-6">
           <div className="flex items-center gap-3 mb-2">
@@ -217,14 +215,12 @@ export const TestView: React.FC<TestViewProps> = ({
         </div>
       )}
 
-      {/* Error alert */}
       {error && (
         <div className="p-4 mb-6 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs">
           {error}
         </div>
       )}
 
-      {/* Active Quiz Form */}
       {testId && !result && (
         <div className="space-y-6">
           <div className="bg-white border border-slate-200/80 p-4 rounded-2xl flex items-center justify-between text-xs font-semibold">
@@ -289,7 +285,6 @@ export const TestView: React.FC<TestViewProps> = ({
             </div>
           ))}
 
-          {/* Submit Quiz Button */}
           <div className="pt-2 flex items-center justify-between">
             <button
               onClick={handleReset}
@@ -318,10 +313,8 @@ export const TestView: React.FC<TestViewProps> = ({
         </div>
       )}
 
-      {/* Quiz Results Screen */}
       {result && (
         <div className="space-y-6">
-          {/* Score Card */}
           <div className="bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-8 text-center shadow-sm">
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-purple-50 border border-purple-200 mb-4">
               <span className="text-2xl font-black text-purple-700">{result.percentage}%</span>
@@ -344,7 +337,6 @@ export const TestView: React.FC<TestViewProps> = ({
             </button>
           </div>
 
-          {/* Question Breakdown */}
           <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wide">
             {STRINGS.test.reviewTitle}
           </h4>

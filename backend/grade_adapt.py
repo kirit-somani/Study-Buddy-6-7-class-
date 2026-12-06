@@ -24,10 +24,6 @@ from collections import Counter
 from textproc import split_sentences, tokenize
 
 
-# ---------------------------------------------------------------------------
-# Readability metrics (from scratch)
-# ---------------------------------------------------------------------------
-
 _VOWELS = set("aeiou")
 
 def _count_syllables(word: str) -> int:
@@ -36,15 +32,14 @@ def _count_syllables(word: str) -> int:
     Uses vowel-cluster counting with a few correction rules.
     Good enough for readability scoring (not transcription).
     """
-    word = word.lower().rstrip("e")   # trailing silent e
+    word = word.lower().rstrip("e")
     if not word:
         return 1
     syllables = len(re.findall(r"[aeiou]+", word))
-    # Adjustments
     if word.endswith("le") and len(word) > 2 and word[-3] not in _VOWELS:
-        syllables += 1   # "ta-ble"
+        syllables += 1
     if word.endswith("ion"):
-        syllables += 0   # -tion is 1 syllable; already counted as vowel cluster
+        syllables += 0
     return max(1, syllables)
 
 
@@ -66,8 +61,8 @@ def readability(text: str) -> dict:
     n_sents  = len(sentences)
     n_words  = len(words)
     n_sylls  = sum(_count_syllables(w) for w in words)
-    asl  = n_words / n_sents        # avg sentence length (words)
-    asw  = n_sylls / n_words        # avg syllables per word
+    asl  = n_words / n_sents
+    asw  = n_sylls / n_words
 
     fk_grade = 0.39 * asl + 11.8 * asw - 15.59
     fre      = 206.835 - 1.015 * asl - 84.6 * asw
@@ -81,12 +76,6 @@ def readability(text: str) -> dict:
     }
 
 
-# ---------------------------------------------------------------------------
-# Grade-appropriate vocabulary
-# ---------------------------------------------------------------------------
-
-# Difficult technical words → simpler paraphrase, indexed by target grade band.
-# Grade 6 students get simpler paraphrases than Grade 7.
 _SIMPLIFY_MAP = {
     "organism":        {6: "living thing", 7: "organism"},
     "evaporation":     {6: "water turning to vapour", 7: "evaporation"},
@@ -122,7 +111,6 @@ def _grade_vocab_swap(sentence: str, grade: int) -> str:
     result = sentence
     for hard, grade_map in _SIMPLIFY_MAP.items():
         simpler = grade_map.get(grade, grade_map.get(7, hard))
-        # Only replace if the simpler form is actually simpler
         if simpler != hard and hard in result.lower():
             result = re.sub(re.escape(hard), simpler, result, flags=re.I, count=1)
     return result
@@ -136,7 +124,6 @@ def _split_long_sentence(s: str, max_words: int = 20) -> list:
     words = s.split()
     if len(words) <= max_words:
         return [s]
-    # Try splitting at "and", "but", "which", "because", "so"
     conjunctions = {"and", "but", "which", "because", "so", "when", "while", "although"}
     best_split = None
     best_dist  = abs(len(words) // 2)
@@ -153,13 +140,8 @@ def _split_long_sentence(s: str, max_words: int = 20) -> list:
             left += "."
         right = right[0].upper() + right[1:]
         return [left, right]
-    # Hard truncate as last resort
     return [" ".join(words[:max_words]) + "..."]
 
-
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
 
 def adapt_sentences(sentences: list, target_grade: int) -> list:
     """
@@ -180,11 +162,9 @@ def adapt_sentences(sentences: list, target_grade: int) -> list:
     for s in sentences:
         r = readability(s)
         fk = r["flesch_kincaid_grade"]
-        # Prefer sentences near the target grade; score = negative distance
         grade_fit = -abs(fk - target_grade)
         scored.append((grade_fit, fk, s))
 
-    # Sort by grade fit (descending: closest to target first)
     scored.sort(key=lambda x: -x[0])
 
     adapted = []
@@ -206,7 +186,6 @@ def format_adapted_answer(raw_answer: str, grade: int, source_note: str = "") ->
     if not raw_answer or "could not find" in raw_answer.lower():
         return raw_answer
 
-    # Parse the bullet lines from ExtractiveAnswerer
     lines = raw_answer.split("\n")
     header = lines[0] if lines and not lines[0].startswith("-") else "From the textbook:"
     bullets = [l for l in lines if l.startswith("-")]
@@ -214,7 +193,6 @@ def format_adapted_answer(raw_answer: str, grade: int, source_note: str = "") ->
     if not bullets:
         return raw_answer
 
-    # Extract sentences and citations
     sents, cites = [], []
     for b in bullets:
         m = re.match(r"- (.+?) \[(Class .+?)\]$", b)
@@ -227,7 +205,6 @@ def format_adapted_answer(raw_answer: str, grade: int, source_note: str = "") ->
 
     adapted_sents = adapt_sentences(sents, grade)
 
-    # Rebuild output
     out_lines = [header]
     for sent, cite in zip(adapted_sents, cites + [""] * len(adapted_sents)):
         citation = f" [{cite}]" if cite else ""
@@ -239,9 +216,6 @@ def format_adapted_answer(raw_answer: str, grade: int, source_note: str = "") ->
     return "\n".join(out_lines)
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 if __name__ == "__main__":
     sample = (
         "Photosynthesis is the process by which green plants prepare their own food "

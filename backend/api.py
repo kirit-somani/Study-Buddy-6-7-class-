@@ -31,7 +31,6 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-# Ensure project root and backend dir are in sys.path
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(BACKEND_DIR)
 for p in [BACKEND_DIR, ROOT_DIR]:
@@ -51,9 +50,6 @@ from query_proc import QueryProcessor, is_follow_up
 from rag import RAG
 from reranker import Reranker
 
-# ---------------------------------------------------------------------------
-# Configuration
-# ---------------------------------------------------------------------------
 CONFIG_PATH = os.path.join(BACKEND_DIR, "config.json")
 if not os.path.exists(CONFIG_PATH):
     CONFIG_PATH = os.path.join(ROOT_DIR, "config.json")
@@ -80,7 +76,6 @@ MIN_COVERAGE = float(_cfg.get("min_coverage", 0.50))
 USE_RERANKER = bool(_cfg.get("use_reranker", True))
 MAX_TURNS_PER_SESSION = 6
 
-# Friendly chapter titles for NCERT Curiosity Science (Grade 6 & 7)
 CHAPTER_TITLES = {
     ("6", "ch01"): "The Wonderful World of Science",
     ("6", "ch02"): "Diversity in the Living World",
@@ -108,13 +103,8 @@ CHAPTER_TITLES = {
     ("7", "ch12"): "Earth, Moon, and the Sun",
 }
 
-# ---------------------------------------------------------------------------
-# Global Session & Test Storage (in-memory)
-# ---------------------------------------------------------------------------
-# session_id -> {"history": [{"role": "user"|"assistant", "content": str}], "qp": QueryProcessor, "last_hits": list}
 SESSIONS: Dict[str, Dict[str, Any]] = {}
 
-# test_id -> {"grade": str, "chapter": str, "questions": list, "answers": dict, "explanations": dict}
 ACTIVE_TESTS: Dict[str, Dict[str, Any]] = {}
 
 
@@ -135,14 +125,10 @@ def _append_session_turn(session_data: Dict[str, Any], user_msg: str, bot_msg: s
     history = session_data["history"]
     history.append({"role": "user", "content": user_msg})
     history.append({"role": "assistant", "content": bot_msg})
-    # Keep only the last N complete turns (2 * MAX_TURNS_PER_SESSION messages)
     if len(history) > MAX_TURNS_PER_SESSION * 2:
         session_data["history"] = history[-MAX_TURNS_PER_SESSION * 2 :]
 
 
-# ---------------------------------------------------------------------------
-# Lifespan Context Manager (load once at startup)
-# ---------------------------------------------------------------------------
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     print(f"[FastAPI Lifespan] Loading NCERT RAG from '{INDEX_DIR}' ...")
@@ -171,9 +157,6 @@ async def lifespan(application: FastAPI):
     print("[FastAPI Lifespan] Shutting down.")
 
 
-# ---------------------------------------------------------------------------
-# FastAPI App Initialization
-# ---------------------------------------------------------------------------
 app = FastAPI(
     title="NCERT Science RAG Tutor API",
     description="Backend API for CBSE/NCERT Grade 6-7 Science Tutor with Groq LLM and hybrid RAG",
@@ -181,7 +164,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS middleware for local frontend dev server
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000", "*"],
@@ -191,9 +173,6 @@ app.add_middleware(
 )
 
 
-# ---------------------------------------------------------------------------
-# Pydantic Schemas
-# ---------------------------------------------------------------------------
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=1, description="Question asked by the student")
     grade: Optional[str] = Field(None, description="Grade level ('6' or '7')")
@@ -322,9 +301,6 @@ class GuidedLearnResponse(BaseModel):
     session_id: str
 
 
-# ---------------------------------------------------------------------------
-# Helper Pipeline Functions
-# ---------------------------------------------------------------------------
 def _format_sources(hits: List[Dict[str, Any]]) -> List[SourceItem]:
     """Extract unique, clean source citation metadata with short snippets."""
     seen = set()
@@ -375,7 +351,6 @@ def _build_rag_messages(
 
     messages = [{"role": "system", "content": system_msg}]
 
-    # Include recent conversation turns for context
     for turn in history[-4:]:
         messages.append({"role": turn["role"], "content": turn["content"]})
 
@@ -386,7 +361,6 @@ def _build_rag_messages(
 
 def _clean_query_for_coverage(q: str) -> str:
     """Strip conversational wrappers and application descriptors so meta-words don't dilute science coverage."""
-    # 1. Remove leading conversational phrases
     clean = re.sub(
         r"^(?:can you (?:please )?(?:give|tell|explain|show|describe)(?: me)?(?: an?)?(?: everyday)?(?: real[- ]world)?(?: example(?: of)?)?(?: of this)?(?::)?|"
         r"give (?:me )?(?:an? )?(?:everyday )?(?:real[- ]world )?(?:example(?: of)?)?(?: of this)?(?::)?|"
@@ -398,14 +372,12 @@ def _clean_query_for_coverage(q: str) -> str:
         q,
         flags=re.I,
     )
-    # 2. Extract quotes if user quoted a snippet
     quoted = re.findall(r'"([^"]+)"|\'([^\']+)\'', clean)
     if quoted:
         inner = " ".join([g[0] or g[1] for g in quoted if g[0] or g[1]])
         if len(inner.split()) >= 2:
             clean = inner
 
-    # 3. Strip inquiry descriptor prefixes like 'everyday example of', 'real-world examples of', 'daily life uses of'
     clean = re.sub(
         r"\b(?:everyday|real[- ]world|real[- ]life|daily[- ]life|daily|practical)\s+(?:example|examples|use|uses|application|applications|illustration|illustrations)?\s*(?:of|in)?\b",
         " ",
@@ -422,10 +394,6 @@ def _clean_query_for_coverage(q: str) -> str:
     clean = re.sub(r"\s+", " ", clean).strip()
     return clean or q
 
-
-# ---------------------------------------------------------------------------
-# API Endpoints
-# ---------------------------------------------------------------------------
 
 @app.get("/api/health")
 def health(request: Request):
@@ -475,12 +443,10 @@ async def ask(req: AskRequest):
     sid, sdata = _get_or_create_session(req.session_id, rag)
     qp: QueryProcessor = sdata["qp"]
 
-    # Process query
     q_type, expanded = await asyncio.to_thread(qp.process, req.question)
     retrieval_q = expanded[0] if expanded else req.question
     retrieval_text = _clean_query_for_coverage(retrieval_q)
 
-    # Retrieve hits
     hits = await asyncio.to_thread(
         rag.retrieve, retrieval_text, k=K, cls=req.grade, chapter=req.chapter, mode=RETRIEVAL_MODE
     )
@@ -489,7 +455,6 @@ async def ask(req: AskRequest):
             rag.retrieve, retrieval_q, k=K, cls=req.grade, chapter=req.chapter, mode=RETRIEVAL_MODE
         )
 
-    # Optional multi-expansion fusion for complex queries
     if len(expanded) > 1 and q_type in ("why_how", "multi_concept"):
         extra = await asyncio.to_thread(
             rag.retrieve, expanded[1], k=K, cls=req.grade, chapter=req.chapter, mode=RETRIEVAL_MODE
@@ -497,20 +462,17 @@ async def ask(req: AskRequest):
         seen_ids = {c["id"] for c in hits}
         hits = (hits + [c for c in extra if c["id"] not in seen_ids])[:K]
 
-    # Rerank
     if reranker is not None and hits:
         hits = await asyncio.to_thread(reranker.rerank, retrieval_text, hits, top_k=K)
 
     sdata["last_hits"] = hits
 
-    # Check coverage / out-of-scope
     if rag._extractive is None:
         rag._extractive = ExtractiveAnswerer(rag.chunks, rag.embedder, min_coverage=MIN_COVERAGE)
     
     coverage_text = _clean_query_for_coverage(retrieval_q)
     cov = await asyncio.to_thread(rag._extractive.coverage, coverage_text, hits)
 
-    # If it is a follow-up or example on previous topic and new hits missed, check previous turn hits
     if cov < MIN_COVERAGE and sdata.get("last_hits") and is_follow_up(req.question):
         cov_history = await asyncio.to_thread(rag._extractive.coverage, coverage_text, sdata["last_hits"])
         if cov_history >= MIN_COVERAGE or cov_history > cov:
@@ -531,21 +493,17 @@ async def ask(req: AskRequest):
             session_id=sid,
         )
 
-    # In-scope: Generate answer via Groq LLM
     sources = _format_sources(hits)
     messages = _build_rag_messages(req.question, hits, req.grade, sdata["history"])
 
     try:
         raw_answer = await asyncio.to_thread(llm.generate, messages, temperature=0.2, max_tokens=1024)
     except Exception as e:
-        # Fallback to extractive answerer if LLM call fails
         raw_answer = await asyncio.to_thread(rag._extractive.answer, req.question, hits)
 
-    # Verify grounding
     g_result = await asyncio.to_thread(grounding_checker.check, raw_answer, hits)
     is_grounded = bool(g_result and g_result.grounding_score >= 0.70)
 
-    # Grade adaptation formatting if requested
     target_grade = int(req.grade) if req.grade in ("6", "7") else 6
     final_answer = format_adapted_answer(raw_answer, target_grade)
 
@@ -579,10 +537,8 @@ async def ask_stream(req: AskRequest):
     qp: QueryProcessor = sdata["qp"]
 
     async def event_generator():
-        # Event 1: searching status
         yield f"event: status\ndata: {json.dumps({'status': 'searching'})}\n\n"
 
-        # Retrieval & rerank in threadpool
         q_type, expanded = await asyncio.to_thread(qp.process, req.question)
         retrieval_q = expanded[0] if expanded else req.question
         retrieval_text = _clean_query_for_coverage(retrieval_q)
@@ -607,14 +563,12 @@ async def ask_stream(req: AskRequest):
 
         sdata["last_hits"] = hits
 
-        # Check coverage
         if rag._extractive is None:
             rag._extractive = ExtractiveAnswerer(rag.chunks, rag.embedder, min_coverage=MIN_COVERAGE)
 
         coverage_text = _clean_query_for_coverage(retrieval_q)
         cov = await asyncio.to_thread(rag._extractive.coverage, coverage_text, hits)
 
-        # If it is a follow-up or example on previous topic and new hits missed, check previous turn hits
         if cov < MIN_COVERAGE and sdata.get("last_hits") and is_follow_up(req.question):
             cov_history = await asyncio.to_thread(rag._extractive.coverage, coverage_text, sdata["last_hits"])
             if cov_history >= MIN_COVERAGE or cov_history > cov:
@@ -638,13 +592,11 @@ async def ask_stream(req: AskRequest):
             _append_session_turn(sdata, req.question, limitation_msg)
             return
 
-        # Event 2: writing status
         yield f"event: status\ndata: {json.dumps({'status': 'writing'})}\n\n"
 
         sources = _format_sources(hits)
         messages = _build_rag_messages(req.question, hits, req.grade, sdata["history"])
 
-        # Stream tokens from Groq
         full_tokens = []
         try:
             for token in llm.stream_generate(messages, temperature=0.2, max_tokens=1024):
@@ -652,20 +604,17 @@ async def ask_stream(req: AskRequest):
                 yield f"event: token\ndata: {json.dumps({'token': token})}\n\n"
                 await asyncio.sleep(0.005)
         except Exception:
-            # Fallback text if stream fails mid-way
             fallback_text = await asyncio.to_thread(rag._extractive.answer, req.question, hits)
             full_tokens = [fallback_text]
             yield f"event: token\ndata: {json.dumps({'token': fallback_text})}\n\n"
 
         full_answer = "".join(full_tokens)
 
-        # Event 3: verifying status
         yield f"event: status\ndata: {json.dumps({'status': 'verifying'})}\n\n"
 
         g_result = await asyncio.to_thread(grounding_checker.check, full_answer, hits)
         is_grounded = bool(g_result and g_result.grounding_score >= 0.70)
 
-        # Grade adaptation
         target_grade = int(req.grade) if req.grade in ("6", "7") else 6
         adapted_answer = format_adapted_answer(full_answer, target_grade)
 
@@ -696,7 +645,6 @@ async def explain_simpler(req: ExplainSimplerRequest):
     base_text = req.text
 
     if not base_text:
-        # Pull last assistant response from session history
         history = sdata["history"]
         for turn in reversed(history):
             if turn["role"] == "assistant":
@@ -724,7 +672,6 @@ async def explain_simpler(req: ExplainSimplerRequest):
     except Exception as e:
         simpler_answer = format_adapted_answer(base_text, 6)
 
-    # Check grounding against last hits if present
     is_grounded = True
     if sdata["last_hits"]:
         g_result = await asyncio.to_thread(grounding_checker.check, simpler_answer, sdata["last_hits"])
@@ -745,7 +692,6 @@ async def practice(req: PracticeRequest):
     rag: RAG = app.state.rag
     mcq_gen: MCQGenerator = app.state.mcq_gen
 
-    # Gather chapter chunks
     chapter_chunks = [
         c for c in rag.chunks if c["class"] == req.grade and c["chapter"] == req.chapter
     ]
@@ -755,7 +701,6 @@ async def practice(req: PracticeRequest):
             detail=f"No textbook content found for Class {req.grade} Chapter {req.chapter}",
         )
 
-    # Fast offline fallback for MCQs via cloze deletion
     if req.question_type == "mcq" and not os.environ.get("GROQ_API_KEY"):
         cloze_items = await asyncio.to_thread(
             mcq_gen.generate_mcqs, grade=req.grade, chapter=req.chapter, n=req.n
@@ -780,7 +725,6 @@ async def practice(req: PracticeRequest):
             questions=questions,
         )
 
-    # Rich LLM-based generation grounded in chapter excerpts
     context_text = "\n\n".join(c["text"] for c in chapter_chunks[:8])
     prompt = (
         f"You are a teacher creating textbook-grounded practice questions for CBSE Class {req.grade} Science.\n"
@@ -804,12 +748,10 @@ async def practice(req: PracticeRequest):
     try:
         practice_tokens = min(4096, max(1200, 250 * req.n + 300))
         raw_json = await asyncio.to_thread(llm.generate, prompt, temperature=0.35, max_tokens=practice_tokens)
-        # Clean json fences if returned
         cleaned = re.sub(r"^```(?:json)?|```$", "", raw_json.strip()).strip()
         data = json.loads(cleaned)
         items = [PracticeItem(**item) for item in data[: req.n]]
     except Exception:
-        # Fallback to cloze MCQ generator
         cloze_items = await asyncio.to_thread(
             mcq_gen.generate_mcqs, grade=req.grade, chapter=req.chapter, n=req.n
         )
@@ -853,7 +795,6 @@ async def test_start(req: TestStartRequest):
     test_id = f"test_{uuid.uuid4().hex[:10]}"
     n_questions = req.n or 5
 
-    # Generate quiz questions
     context_text = "\n\n".join(c["text"] for c in chapter_chunks[:8])
     n_mcq = max(1, int(round(n_questions * 0.6)))
     n_short = max(0, n_questions - n_mcq)
@@ -897,7 +838,6 @@ async def test_start(req: TestStartRequest):
                 )
             )
     except Exception:
-        # Fallback to offline MCQs
         mcq_items = await asyncio.to_thread(
             mcq_gen.generate_mcqs, grade=req.grade, chapter=req.chapter, n=n_questions
         )
@@ -913,7 +853,6 @@ async def test_start(req: TestStartRequest):
                 )
             )
 
-    # Store in active tests
     ACTIVE_TESTS[test_id] = {
         "grade": req.grade,
         "chapter": req.chapter,
@@ -953,7 +892,6 @@ async def test_submit(req: TestSubmitRequest):
 
         is_correct = False
         if q["question_type"] == "mcq":
-            # Check match by exact string, option letter (e.g. 'A'), or content
             c_norm = correct_ans.lower()
             u_norm = user_ans.lower()
             if u_norm == c_norm or (len(u_norm) == 1 and c_norm.startswith(u_norm)):
@@ -961,7 +899,6 @@ async def test_submit(req: TestSubmitRequest):
             elif u_norm in c_norm or c_norm in u_norm:
                 is_correct = True
         else:
-            # Semantic / keyword overlap for short answer
             from textproc import analyze
             u_terms = set(analyze(user_ans))
             c_terms = set(analyze(correct_ans))
@@ -985,7 +922,6 @@ async def test_submit(req: TestSubmitRequest):
     total = max(1, len(questions_list))
     percentage = round((score / total) * 100)
 
-    # Generate supportive feedback
     if percentage >= 80:
         feedback = f"🌟 Fantastic job! You scored {score}/{total} ({percentage}%). You have mastered the core concepts of this chapter!"
     elif percentage >= 60:
@@ -1003,9 +939,6 @@ async def test_submit(req: TestSubmitRequest):
     )
 
 
-# ---------------------------------------------------------------------------
-# Prompt-Free Guided Learning ('Help Me Learn') Endpoints
-# ---------------------------------------------------------------------------
 def _prepare_guided_learn_context(rag: RAG, reranker: Optional[Reranker], req: GuidedLearnRequest):
     """Validate selections and retrieve comprehensive chapter or focused topic passages."""
     if req.grade not in ("6", "7"):
@@ -1223,9 +1156,6 @@ async def guided_learn_stream(req: GuidedLearnRequest):
     )
 
 
-# ---------------------------------------------------------------------------
-# Single-Service Deployment: Serve Built React SPA from FastAPI
-# ---------------------------------------------------------------------------
 FRONTEND_DIST = os.path.join(ROOT_DIR, "frontend", "dist")
 if os.path.exists(FRONTEND_DIST):
     assets_dir = os.path.join(FRONTEND_DIST, "assets")

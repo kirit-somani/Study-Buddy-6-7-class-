@@ -20,7 +20,7 @@ import requests
 
 BASE = "https://ncert.nic.in/textbook/pdf/"
 BOOKS = {"6": "fecu1", "7": "gecu1"}
-MAX_CHAPTERS = 16  # upper bound to probe; stops after 2 consecutive missing chapters
+MAX_CHAPTERS = 16
 HEADERS = {"User-Agent": "Mozilla/5.0 (educational project; NCERT PDF downloader)"}
 
 
@@ -32,7 +32,7 @@ def fetch(url, retries=3):
             if r.status_code == 404:
                 return None
             r.raise_for_status()
-            if not r.content.startswith(b"%PDF"):  # NCERT sometimes serves an HTML error page with 200
+            if not r.content.startswith(b"%PDF"):
                 return None
             return r.content
         except requests.RequestException as e:
@@ -75,7 +75,7 @@ def main():
             save(data, dest)
             got += 1
             print(f"  ch{n:02d} downloaded ({len(data) / 1024:.0f} KB)")
-            time.sleep(1)  # be polite to the server
+            time.sleep(1)
         if a.prelims:
             data = fetch(f"{BASE}{code}ps.pdf")
             if data:

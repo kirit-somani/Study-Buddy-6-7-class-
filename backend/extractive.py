@@ -19,7 +19,6 @@ import numpy as np
 from textproc import analyze, split_sentences
 
 
-# Sentences that are not answers: textbook questions, numbered headings, activity prompts, captions.
 _SECTION = re.compile(r"^\d+(\.\d+)+[:\.]?\s")
 _PROMPT = re.compile(
     r"^(activity|fig\.?|table|keywords?|find out|observe|collect|write|discuss|share|try|list|draw|"
@@ -40,12 +39,11 @@ class ExtractiveAnswerer:
             df.update(set(analyze(c["text"])))
         N = len(chunks)
         self.idf = {t: math.log((N + 1) / (v + 1)) + 1.0 for t, v in df.items()}
-        self.unseen_idf = math.log(N + 1) + 1.0      # terms never seen in the textbook are 'rare' = informative
+        self.unseen_idf = math.log(N + 1) + 1.0
 
     def _w(self, t):
         return self.idf.get(t, self.unseen_idf)
 
-    # ---- confidence signal -------------------------------------------------
     def coverage(self, question, hits, top=3):
         q = set(analyze(question))
         if not q:
@@ -55,7 +53,6 @@ class ExtractiveAnswerer:
             seen.update(analyze(h["text"]))
         return sum(self._w(t) for t in q & seen) / sum(self._w(t) for t in q)
 
-    # ---- answer ------------------------------------------------------------
     def answer(self, question, hits):
         if not hits:
             return "I could not find this in the textbook."
@@ -93,7 +90,7 @@ class ExtractiveAnswerer:
             if c["lex"] == 0 and c.get("sem", 0) < 0.2:
                 continue
             if any(len(c["terms"] & d["terms"]) / max(1, len(c["terms"] | d["terms"])) > 0.6 for d in chosen):
-                continue                                   # near-duplicate of one already chosen
+                continue
             chosen.append(c)
             if len(chosen) == self.n:
                 break

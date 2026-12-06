@@ -2,7 +2,6 @@ import { Chapter, GuidedLearnRequest, GuidedLearnResponse, PracticeResponse, Str
 
 export const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
-// Anonymous session ID stored in sessionStorage only
 export function getSessionId(): string {
   let sid = sessionStorage.getItem('ncert_tutor_session_id');
   if (!sid) {
@@ -110,7 +109,6 @@ export function askQuestionStream({
               const parsed = JSON.parse(eventData);
               onStatus(parsed.status as StreamStatus);
             } catch {
-              // ignore json parse error on status
             }
           } else if (eventType === 'token') {
             try {
@@ -294,7 +292,6 @@ export function guidedLearnStream({
               const parsed = JSON.parse(eventData);
               onStatus(parsed.status as StreamStatus);
             } catch {
-              // ignore parse errors
             }
           } else if (eventType === 'token') {
             try {

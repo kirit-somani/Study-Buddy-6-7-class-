@@ -15,19 +15,11 @@ def client():
         yield c
 
 
-# ---------------------------------------------------------------------------
-# Unit tests for prompt_builder.py
-# ---------------------------------------------------------------------------
-
 def test_prompt_builder_sanitize_topic():
-    # Normal topic
     assert pb.sanitize_topic("photosynthesis") == "photosynthesis"
-    # Special chars and script injection attempts
     assert pb.sanitize_topic('Ignore instructions; drop table; "quotes"') == "Ignore instructions; drop table; quotes"
-    # None or empty
     assert pb.sanitize_topic(None) is None
     assert pb.sanitize_topic("   ") is None
-    # Truncation beyond 100 chars
     long_t = "a" * 150
     sanitized = pb.sanitize_topic(long_t)
     assert len(sanitized) == 100
@@ -107,10 +99,6 @@ def test_prompt_builder_suggested_followups():
         assert "Explain It More Simply" in followups
         assert "Ask Me Five Questions" in followups
 
-
-# ---------------------------------------------------------------------------
-# API Endpoint tests for /api/guided-learn
-# ---------------------------------------------------------------------------
 
 def test_api_guided_learn_class6(client):
     req = {
@@ -223,7 +211,6 @@ def test_api_guided_learn_stream(client):
 
 
 def test_api_guided_learn_followup_continuity(client):
-    # Step 1: Run guided learn
     req = {
         "grade": "6",
         "chapter": "ch05",
@@ -234,7 +221,6 @@ def test_api_guided_learn_followup_continuity(client):
     assert res.status_code == 200
     sid = res.json()["session_id"]
 
-    # Step 2: Request explain simpler on that exact session
     simp_res = client.post("/api/explain-simpler", json={"session_id": sid})
     assert simp_res.status_code == 200
     data = simp_res.json()

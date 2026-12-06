@@ -2,7 +2,6 @@ import argparse
 import os
 import sys
 
-# Ensure backend dir and project root are in sys.path
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(BACKEND_DIR)
 for p in [BACKEND_DIR, ROOT_DIR]:

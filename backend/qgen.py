@@ -55,10 +55,9 @@ class QGen:
             self.df.update(set(analyze(c["text"])))
             lower.update(re.findall(r"\b[a-z][a-z\-]+\b", c["text"]))
             for sent in split_sentences(c["text"]):
-                cap_mid.update(re.findall(r"(?<=[a-z,;] )[A-Z][a-z]+", sent))   # capitalized mid-sentence = proper noun
+                cap_mid.update(re.findall(r"(?<=[a-z,;] )[A-Z][a-z]+", sent))
         self.lower_vocab, self.cap_mid = lower, cap_mid
 
-    # ---------- helpers ----------
     def lf(self, phrase):
         """lower-case the first word unless it looks like a proper noun"""
         phrase = phrase.strip(" ,;:'\"“”‘’")
@@ -82,7 +81,6 @@ class QGen:
                 and is_answer_like(s) and not re.search(r"\b(Fig|Table|Activity|See|see)\b", s)
                 and (not SKIP_START.match(s) or s.startswith("We ")))
 
-    # ---------- rules: each returns a list of (rule, type, question, key_text) ----------
     def rules(self, s):
         out, lf = [], self.lf
         body = s[:-1]
@@ -125,7 +123,6 @@ class QGen:
             out.append(("classify", "direct", f"Into which groups can {lf(m['x'])} be {m['p']}?", m["x"] + " " + m["p"]))
         return out
 
-    # ---------- candidate pool ----------
     def candidates(self):
         seen, cands = set(), []
         for c in self.chunks:
@@ -140,7 +137,6 @@ class QGen:
                         cands.append({"rule": rule, "type": qtype, "question": q[0].upper() + q[1:],
                                       "expected_answer": s, "chunk": c,
                                       "difficulty": "easy" if n <= 14 else "medium" if n <= 22 else "hard"})
-        # drop duplicate questions
         uniq, seen_q = [], set()
         for c in cands:
             if c["question"] not in seen_q:
@@ -148,7 +144,6 @@ class QGen:
                 uniq.append(c)
         return uniq
 
-    # ---------- selection ----------
     def generate(self, n):
         pool = self.candidates()
         by_rule = defaultdict(list)
@@ -162,7 +157,7 @@ class QGen:
         n_cmp, n_multi = int(round(n_pairs * 0.2)), n_pairs - int(round(n_pairs * 0.2))
         n_single = n - n_pairs
         chapters = {(c["chunk"]["class"], c["chunk"]["chapter"]) for c in pool}
-        cap = math.ceil(2.0 * n_single / max(1, len(chapters)))   # spread across chapters
+        cap = math.ceil(2.0 * n_single / max(1, len(chapters)))
         weights = {"called": .16, "define": .20, "purpose": .14, "causal": .20, "effect": .10, "how": .10, "classify": .10}
 
         singles, per_chapter, used, used_sent = [], Counter(), set(), set()
@@ -218,14 +213,13 @@ class QGen:
                             or a["expected_answer"] == b["expected_answer"]):
                         continue
                     tb = set(analyze(b["expected_answer"]))
-                    score = len(ta & tb) / max(1, len(ta | tb))      # Jaccard overlap = topical relatedness
+                    score = len(ta & tb) / max(1, len(ta | tb))
                     if score > best_score:
                         best, best_score = (a, b), score
             if best:
                 used.update([best[0]["question"], best[1]["question"]])
             return best
 
-        # comparison: two 'define' questions in one chapter -> "difference between X and Y"
         for chapter, cands in list(by_chapter.items()):
             if len([i for i in items if i["type"] == "comparison"]) >= n_cmp:
                 break
@@ -240,7 +234,6 @@ class QGen:
                               "expected_answer": a["expected_answer"] + " " + b["expected_answer"],
                               "gold": self._gold(a["chunk"], b["chunk"]), "answerable": True,
                               "verified": False, "rule": "compare"})
-        # multi-concept: two different questions from one chapter, asked together
         chapters = list(by_chapter)
         tries = 0
         while len([i for i in items if i["type"] == "multi_concept"]) < n_multi and chapters and tries < 50 * max(1, n_multi):
@@ -264,10 +257,7 @@ def generate_questions(chunks, n=400, seed=42, max_df=10):
     return QGen(chunks, max_df=max_df, seed=seed).generate(n)
 
 
-# ------------------------------------------------------------------------------------------------
-# Out-of-scope questions, hand-written (no LLM). Used to calibrate the "I can't find this" threshold.
 OOS_QUESTIONS = [
-    # advanced science, far beyond Grade 6-7
     "How does quantum entanglement work?", "What is the Schrodinger equation?",
     "Explain the mechanism of CRISPR gene editing.", "What is the Heisenberg uncertainty principle?",
     "How do black holes bend spacetime?", "What is the difference between mitosis and meiosis in detail with phases?",
@@ -278,7 +268,6 @@ OOS_QUESTIONS = [
     "Explain how mRNA vaccines train the immune system.", "What is dark matter?",
     "How is the Hubble constant measured?", "What is the structure of DNA polymerase?",
     "Explain the Bohr model with energy level calculations.", "What is Avogadro's number and how is it derived?",
-    # non-science topics
     "Who won the 2011 cricket world cup?", "What is the capital of Australia?",
     "How do I solve a quadratic equation?", "Write a poem about the monsoon.",
     "Who was the first prime minister of India?", "Translate 'good morning' into French.",
@@ -289,13 +278,11 @@ OOS_QUESTIONS = [
     "What is the Pythagoras theorem?", "Give me a recipe for chocolate cake.",
     "What is the meaning of the word 'serendipity'?", "How do I write an application for leave?",
     "Which is the longest river in Asia?", "Who wrote the Indian national anthem?",
-    # real-time or personal information
     "What is the weather in Delhi today?", "What will the stock market do tomorrow?",
     "What is my marks in the last science test?", "What time is it right now?",
     "Is school open tomorrow?", "What is the price of petrol today?",
     "Who is the current president of the USA?", "What is the latest news about ISRO?",
     "Will it rain this weekend?", "How many followers does my favourite YouTuber have?",
-    # applied or technical topics outside the textbook
     "How do I build a robot with Arduino?", "How do I reset my Instagram password?",
     "What medicine should I take for a headache?", "How do I install Python on my laptop?",
     "How do airplanes fly using Bernoulli's principle?", "What is the best diet to lose weight fast?",

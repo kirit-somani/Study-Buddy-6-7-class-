@@ -71,7 +71,6 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
-      {/* Header */}
       <div className="mb-6 bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-brand-500/10 border border-emerald-200/60 rounded-3xl p-6">
         <div className="flex items-center gap-3 mb-2">
           <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/20">
@@ -83,7 +82,6 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
           </div>
         </div>
 
-        {/* Configuration Bar */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-4 pt-4 border-t border-emerald-200/40 text-xs">
           <div>
             <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
@@ -192,17 +190,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         </div>
       </div>
 
-      {/* Error Message */}
       {error && (
         <div className="p-4 mb-6 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs">
           {error}
         </div>
       )}
 
-      {/* Questions List */}
       {questions.length > 0 && (
         <div className="space-y-6">
-          {/* Progress Header */}
           {questionType === 'mcq' && (
             <div className="flex items-center justify-between bg-white border border-slate-200/80 px-4 py-2.5 rounded-2xl text-xs font-semibold">
               <span className="text-slate-600">
@@ -240,7 +235,6 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       {q.question}
                     </h3>
 
-                    {/* MCQ Options */}
                     {q.options && q.options.length > 0 && (
                       <div className="space-y-2 mt-3">
                         {q.options.map((opt, optIdx) => {
@@ -284,7 +278,6 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       </div>
                     )}
 
-                    {/* Non-MCQ: Show answer button */}
                     {(!q.options || q.options.length === 0) && (
                       <div className="mt-3">
                         <button
@@ -301,7 +294,6 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       </div>
                     )}
 
-                    {/* Explanation Box */}
                     {revealedExplanations[q.id] && (
                       <div className="mt-4 p-3.5 bg-brand-50/70 border border-brand-200/60 rounded-2xl text-xs space-y-1.5 animate-fadeIn">
                         <div className="flex items-center gap-1.5 font-bold text-brand-800">
@@ -324,7 +316,6 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         </div>
       )}
 
-      {/* Empty State */}
       {!isLoading && questions.length === 0 && !error && (
         <div className="text-center py-12 bg-white border border-slate-200/80 rounded-3xl p-8">
           <BookOpen className="w-10 h-10 text-slate-300 mx-auto mb-3" />

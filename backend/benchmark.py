@@ -10,7 +10,6 @@ _CANDIDATE_PATHS = ["index_lsa/chunks.json", "index_st/chunks.json", "index/chun
 CHUNKS_PATH = next((p for p in _CANDIDATE_PATHS if __import__("os").path.exists(p)), "index_lsa/chunks.json")
 
 
-# ----------------------------------------------------------------------------
 def load_jsonl(path):
     if not os.path.exists(path):
         return []
@@ -23,7 +22,6 @@ def save_jsonl(path, items):
     with open(path, "w", encoding="utf-8") as f:
         for it in items:
             f.write(json.dumps(it, ensure_ascii=False) + "\n")
-
 
 
 def next_id(items):
@@ -61,7 +59,6 @@ def cmd_generate(a):
     return cmd_generate_rules(a)
 
 
-
 def cmd_generate_oos(a):
     items = load_jsonl(BENCH_PATH)
     from qgen import OOS_QUESTIONS
@@ -76,7 +73,6 @@ def cmd_generate_oos(a):
     print(f"Added {min(a.n, len(pool))} out-of-scope drafts from the built-in list ({len(pool)} were available).")
 
 
-# ----------------------------------------------------------------------------
 def cmd_review(a):
     items = load_jsonl(BENCH_PATH)
     with open(CHUNKS_PATH, encoding="utf-8") as f:

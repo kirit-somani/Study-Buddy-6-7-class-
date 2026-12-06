@@ -43,19 +43,18 @@ class Reranker:
     """
 
     _DEFAULT_WEIGHTS = {
-        "coverage":  0.35,   # IDF-weighted term coverage
-        "proximity": 0.15,   # term proximity in chunk
-        "density":   0.10,   # answer term density
-        "section":   0.10,   # section-title match
-        "semantic":  0.25,   # embedding cosine (already fast: hit.vec is precomputed)
-        "position":  0.05,   # position in corpus (slight prior that earlier = more basic)
+        "coverage":  0.35,
+        "proximity": 0.15,
+        "density":   0.10,
+        "section":   0.10,
+        "semantic":  0.25,
+        "position":  0.05,
     }
 
     def __init__(self, chunks, embedder=None, weights=None):
         self.embedder = embedder
         self.weights = {**self._DEFAULT_WEIGHTS, **(weights or {})}
 
-        # Build corpus IDF for coverage scoring
         df = Counter()
         for c in chunks:
             df.update(set(analyze(c["text"])))
@@ -67,9 +66,6 @@ class Reranker:
     def _idf(self, t):
         return self.idf.get(t, self.unseen_idf)
 
-    # ------------------------------------------------------------------
-    # Individual feature scorers
-    # ------------------------------------------------------------------
 
     def _coverage(self, q_terms, chunk_terms):
         """IDF-weighted fraction of query terms found in chunk."""
@@ -93,9 +89,7 @@ class Reranker:
         found_terms = [t for t in q_terms if t in positions]
         if len(found_terms) < 2:
             return 0.0
-        # Sliding window: for each combination of one position per term, find min span
         min_span = len(tokens)
-        # Simple greedy: sort all term occurrences, slide a window
         events = sorted((pos, t) for t, poses in positions.items() for pos in poses)
         ptr = Counter()
         left = 0
@@ -140,15 +134,11 @@ class Reranker:
         Slight prior: earlier chapters/pages are likelier to have foundational answers.
         Normalized to [0, 1]; not a strong signal.
         """
-        # Use page number as a proxy: normalize by 400 (approx total pages).
         try:
             return max(0.0, 1.0 - int(chunk_page) / 400.0)
         except (ValueError, TypeError):
             return 0.5
 
-    # ------------------------------------------------------------------
-    # Main reranking method
-    # ------------------------------------------------------------------
 
     def score(self, query, chunk, qvec=None):
         """Compute a scalar reranking score for (query, chunk)."""
@@ -161,13 +151,11 @@ class Reranker:
         f_sec  = self._section_title_match(q_terms, chunk)
         f_pos  = self._position(chunk.get("page", 0), chunk.get("chapter"), chunk.get("class"))
 
-        # Semantic cosine via embedder (encode the chunk on-the-fly is expensive;
-        # the caller can pass precomputed qvec and we encode the chunk text once).
         f_sem = 0.0
         if self.embedder is not None and qvec is not None:
             cvec = self.embedder.encode_docs([chunk["text"]])[0]
             f_sem = float(np.dot(qvec, cvec))
-            f_sem = max(0.0, f_sem)   # cosine can be negative for LSA
+            f_sem = max(0.0, f_sem)
 
         w = self.weights
         score = (w["coverage"]  * f_cov +

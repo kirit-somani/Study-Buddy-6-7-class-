@@ -14,7 +14,6 @@ export const App: React.FC = () => {
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [isBackendHealthy, setIsBackendHealthy] = useState<boolean | null>(null);
 
-  // Pre-filled chapter contexts
   const [practiceContext, setPracticeContext] = useState<{ grade: string; chapter: string }>({
     grade: '6',
     chapter: 'ch01',
@@ -26,10 +25,8 @@ export const App: React.FC = () => {
   });
 
   useEffect(() => {
-    // Check backend health
     fetchHealth().then((healthy) => setIsBackendHealthy(healthy));
 
-    // Fetch textbook chapters
     fetchChapters().then((data) => {
       setChapters(data);
       if (data.length > 0) {

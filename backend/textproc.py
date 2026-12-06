@@ -34,12 +34,12 @@ def stem(w: str) -> str:
     for suf in ("ing", "ed"):
         if w.endswith(suf) and len(w) - len(suf) >= 3 and any(c in _VOWELS for c in w[:-len(suf)]):
             w = w[:-len(suf)]
-            if len(w) > 3 and w[-1] == w[-2] and w[-1] not in "lsz":   # running -> run
+            if len(w) > 3 and w[-1] == w[-2] and w[-1] not in "lsz":
                 w = w[:-1]
             break
     if w.endswith("ly") and len(w) > 5:
         w = w[:-2]
-    if w.endswith("e") and len(w) > 3:                                  # make/making -> mak
+    if w.endswith("e") and len(w) > 3:
         w = w[:-1]
     return w
 

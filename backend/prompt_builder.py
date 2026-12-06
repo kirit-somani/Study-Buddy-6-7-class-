@@ -37,7 +37,6 @@ def sanitize_topic(topic: Optional[str]) -> Optional[str]:
     """Sanitize user-provided topic string to prevent injection."""
     if not topic:
         return None
-    # Remove control characters, quotes, or instruction delimiters
     clean = re.sub(r'[\r\n\t\x00-\x1f"\'`\\{}[\]]', ' ', topic)
     clean = re.sub(r'\s+', ' ', clean).strip()
     return clean[:100] if clean else None
@@ -107,7 +106,6 @@ def build_guided_messages(
     topic_str = sanitize_topic(topic) or f"Core concepts of {chapter_title}"
     activity_name = SUPPORTED_ACTIVITIES.get(activity, "Teach Me This Chapter")
     
-    # Context formatted with citations
     context_blocks = []
     for h in context_chunks:
         context_blocks.append(
@@ -115,7 +113,6 @@ def build_guided_messages(
         )
     context_str = "\n\n".join(context_blocks)
 
-    # Style instructions
     if style == "step_by_step":
         style_instruction = (
             "Break down every concept into sequentially numbered steps (Step 1, Step 2, etc.) "
@@ -126,13 +123,12 @@ def build_guided_messages(
             "Provide thorough, detailed explanations with exact textbook definitions, "
             "scientific rationale, and observational observations."
         )
-    else:  # simple
+    else:
         style_instruction = (
             "Use warm, everyday language, short sentences, and engaging analogies "
             "(cooking, playing, weather, sports) suitable for 10-12 year old children."
         )
 
-    # Language instructions
     if language == "hindi":
         language_instruction = (
             "Write the entire lesson in simple, fluent Hindi (Devanagari script), "
@@ -144,10 +140,9 @@ def build_guided_messages(
             "with English scientific terms, e.g. 'Photosynthesis ek aisa process hai jisme plants sunlight "
             "aur water use karke apna food prepare karte hain')."
         )
-    else:  # english
+    else:
         language_instruction = "Write in encouraging, clear English suitable for CBSE Grade 6-7 students."
 
-    # Activity-specific pedagogical focus
     if activity == "give_examples":
         activity_focus = (
             "Focus heavily on relatable real-world examples, everyday observations, and simple activities/experiments "
@@ -163,7 +158,7 @@ def build_guided_messages(
             f"Focus specifically on the topic '{topic_str}'. Provide a clear conceptual breakdown, "
             "its definition, how it works, and why it matters."
         )
-    else:  # teach_chapter
+    else:
         activity_focus = (
             f"Provide a comprehensive, engaging lesson introducing the entire chapter '{chapter_title}'. "
             "Cover the main sections systematically from start to finish."
@@ -234,7 +229,6 @@ def build_extractive_guided_lesson(
     topic_str = topic or chapter_title
     activity_name = SUPPORTED_ACTIVITIES.get(activity, "Chapter Lesson")
 
-    # Group textbook sentences with citations
     key_sentences = []
     definitions = []
     examples = []
@@ -244,7 +238,6 @@ def build_extractive_guided_lesson(
         page = c.get("page", "?")
         cite = f"[Class {grade} | {chapter} | p.{page}]"
         
-        # Split sentences
         sentences = [s.strip() for s in text.replace("\n", " ").split(".") if len(s.strip()) > 20]
         for s in sentences:
             s_clean = s.strip()
@@ -255,7 +248,6 @@ def build_extractive_guided_lesson(
             else:
                 key_sentences.append(f"{s_clean}. {cite}")
 
-    # Build structured document
     intro_sentences = key_sentences[:2] if key_sentences else ["Welcome to this science lesson from your NCERT textbook."]
     core_sentences = key_sentences[2:7] if len(key_sentences) > 2 else key_sentences
 

@@ -16,12 +16,11 @@ from typing import Generator, List, Union, Dict, Any, Optional
 
 from dotenv import load_dotenv
 
-# Load environment variables from .env file if present
 load_dotenv()
 
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 MAX_RETRIES = 5
-INITIAL_BACKOFF = 1.0  # seconds
+INITIAL_BACKOFF = 1.0
 
 
 def get_groq_api_key() -> str:
